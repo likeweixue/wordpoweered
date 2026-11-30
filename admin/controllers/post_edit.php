@@ -95,53 +95,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 ob_start();
+$isNew = $post === null;
 ?>
-<div class="card">
-    <div class="card-header">
-        <span class="card-title"><?php echo $post ? '编辑文章' : '写新文章'; ?></span>
-        <a href="<?php echo url('admin/index.php?page=posts'); ?>" class="btn btn-sm btn-secondary">← 返回列表</a>
-    </div>
-
-    <form method="post" action="" enctype="multipart/form-data">
+<div class="post-editor-full">
+    <form method="post" action="" enctype="multipart/form-data" id="post-form">
         <?php echo csrf_field(); ?>
         <input type="hidden" name="id" value="<?php echo $id; ?>">
-
-        <div class="form-group">
-            <label>标题 *</label>
-            <input type="text" name="title" value="<?php echo e($post['title'] ?? ''); ?>" required placeholder="输入文章标题">
+        <input type="hidden" name="status" id="post-status" value="<?php echo e($post['status'] ?? 'draft'); ?>">
+        <input type="hidden" name="content" id="post-content">
+        <input type="hidden" name="slug" id="post-slug" value="<?php echo e($post['slug'] ?? ''); ?>">
+        <input type="hidden" name="excerpt" id="post-excerpt" value="<?php echo e($post['excerpt'] ?? ''); ?>">
+        <input type="hidden" name="category_id" id="post-category" value="<?php echo e($post['category_id'] ?? 0); ?>">
+        <input type="hidden" name="comment_status" id="post-comment-status" value="<?php echo e($post['comment_status'] ?? 'open'); ?>">
+        <input type="hidden" name="cover" id="post-cover" value="<?php echo e($post['cover'] ?? ''); ?>">
+        <input type="file" name="cover" id="cover-file-input" accept="image/*" style="display:none;">
+        <div id="post-tags-container">
+            <?php foreach ($selectedTags as $tid): ?>
+                <input type="hidden" name="tag_ids[]" value="<?php echo $tid; ?>">
+            <?php endforeach; ?>
         </div>
 
-        <div class="form-row">
-            <div class="form-group">
-                <label>别名 (slug)</label>
-                <input type="text" name="slug" value="<?php echo e($post['slug'] ?? ''); ?>" placeholder="留空自动生成">
-            </div>
-            <div class="form-group">
-                <label>分类</label>
-                <select name="category_id">
-                    <option value="0">未分类</option>
-                    <?php foreach ($categories as $c): ?>
-                        <option value="<?php echo $c['id']; ?>" <?php echo ($post['category_id'] ?? 0) == $c['id'] ? 'selected' : ''; ?>><?php echo e($c['name']); ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
+        <!-- 标题 -->
+        <div class="editor-title-wrap">
+            <input type="text" name="title" id="post-title-input" class="editor-title-input"
+                   value="<?php echo e($post['title'] ?? ''); ?>"
+                   placeholder="输入文章标题..." required autofocus>
         </div>
 
-        <div class="form-group">
-            <label>标签</label>
-            <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                <?php foreach ($allTags as $t): ?>
-                    <label class="checkbox" style="padding:5px 10px; border:1px solid #e5e5e5; border-radius:20px; cursor:pointer;">
-                        <input type="checkbox" name="tag_ids[]" value="<?php echo $t['id']; ?>" <?php echo in_array($t['id'], $selectedTags) ? 'checked' : ''; ?>>
-                        <?php echo e($t['name']); ?>
-                    </label>
-                <?php endforeach; ?>
-                <?php if (!$allTags): ?><span style="color:#999;">暂无标签，可先去「标签」添加</span><?php endif; ?>
-            </div>
-        </div>
-
-        <div class="form-group">
-            <label>内容</label>
+        <!-- 正文编辑器 -->
+        <div class="editor-body-wrap">
             <div class="editor-tabs">
                 <button type="button" class="editor-tab active" data-mode="rich" onclick="wp_switch_editor('rich')">富文本</button>
                 <button type="button" class="editor-tab" data-mode="markdown" onclick="wp_switch_editor('markdown')">Markdown</button>
@@ -165,52 +147,84 @@ ob_start();
                     <button type="button" onclick="wp_exec('undo')" title="撤销">撤销</button>
                     <button type="button" onclick="wp_exec('redo')" title="重做">重做</button>
                 </div>
-                <div id="rich-editor" class="rich-editor" contenteditable="true"><?php echo $post['content'] ?? ''; ?></div>
+                <div id="rich-editor" class="rich-editor" contenteditable="true" data-placeholder="开始写作..."><?php echo $post['content'] ?? ''; ?></div>
             </div>
 
             <div class="editor-pane" data-mode="markdown">
-                <textarea id="markdown-editor" class="markdown-editor" name="content" placeholder="使用 Markdown 语法编写..."><?php echo e($post['content'] ?? ''); ?></textarea>
-                <div class="hint">切换回富文本时，将按 Markdown 源文本同步。</div>
+                <textarea id="markdown-editor" class="markdown-editor" placeholder="开始写作..."><?php echo e($post['content'] ?? ''); ?></textarea>
             </div>
-        </div>
-
-        <div class="form-group">
-            <label>摘要（可选）</label>
-            <textarea name="excerpt" rows="3" placeholder="文章摘要，留空则自动截取"><?php echo e($post['excerpt'] ?? ''); ?></textarea>
-        </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label>封面图</label>
-                <input type="file" name="cover" accept="image/*">
-                <?php if (!empty($post['cover'])): ?>
-                    <div class="hint" style="margin-top:8px;">
-                        <img src="<?php echo url($post['cover']); ?>" style="max-width:160px; border-radius:6px; border:1px solid #e5e5e5;">
-                    </div>
-                <?php endif; ?>
-            </div>
-            <div class="form-group">
-                <label>状态</label>
-                <select name="status">
-                    <option value="draft" <?php echo ($post['status'] ?? '') === 'draft' ? 'selected' : ''; ?>>草稿</option>
-                    <option value="published" <?php echo ($post['status'] ?? '') === 'published' ? 'selected' : ''; ?>>发布</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label>评论</label>
-                <select name="comment_status">
-                    <option value="open" <?php echo ($post['comment_status'] ?? 'open') === 'open' ? 'selected' : ''; ?>>允许评论</option>
-                    <option value="closed" <?php echo ($post['comment_status'] ?? '') === 'closed' ? 'selected' : ''; ?>>关闭评论</option>
-                </select>
-            </div>
-        </div>
-
-        <div style="display:flex; gap:10px;">
-            <button type="submit" class="btn btn-primary" name="publish" value="1">保存</button>
-            <a href="<?php echo url('admin/index.php?page=posts'); ?>" class="btn btn-secondary">取消</a>
         </div>
     </form>
 </div>
+
+<!-- 发布设置弹窗 -->
+<div class="modal-overlay" id="publish-modal" style="display:none;">
+    <div class="modal">
+        <div class="modal-header">
+            <span class="card-title">发布设置</span>
+            <button type="button" class="modal-close" onclick="wp_close_publish()">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>分类</label>
+                <select id="publish-category">
+                    <option value="0">未分类</option>
+                    <?php foreach ($categories as $c): ?>
+                        <option value="<?php echo $c['id']; ?>"><?php echo e($c['name']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>标签</label>
+                <div class="tag-select" id="publish-tags">
+                    <?php if ($allTags): ?>
+                        <?php foreach ($allTags as $t): ?>
+                            <label class="checkbox tag-pill">
+                                <input type="checkbox" value="<?php echo $t['id']; ?>" <?php echo in_array($t['id'], $selectedTags) ? 'checked' : ''; ?>>
+                                <?php echo e($t['name']); ?>
+                            </label>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <span style="color:#999;">暂无标签，可先去「标签」添加</span>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>摘要（可选）</label>
+                <textarea id="publish-excerpt" rows="3" placeholder="文章摘要，留空则自动截取"></textarea>
+            </div>
+            <div class="form-group">
+                <label>封面图</label>
+                <label for="cover-file-input" class="btn btn-sm btn-secondary" style="cursor:pointer;">选择封面图片</label>
+                <span class="hint" id="cover-file-name" style="margin-left:8px;"></span>
+                <?php if (!empty($post['cover'])): ?>
+                    <div class="hint" style="margin-top:8px;">
+                        <img src="<?php echo url($post['cover']); ?>" id="publish-cover-preview" style="max-width:160px; border-radius:6px; border:1px solid #e5e5e5;">
+                    </div>
+                <?php else: ?>
+                    <div class="hint" style="margin-top:8px;"><img id="publish-cover-preview" style="display:none; max-width:160px; border-radius:6px; border:1px solid #e5e5e5;"></div>
+                <?php endif; ?>
+            </div>
+            <div class="form-group">
+                <label>评论</label>
+                <select id="publish-comment-status">
+                    <option value="open">允许评论</option>
+                    <option value="closed">关闭评论</option>
+                </select>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="wp_close_publish()">取消</button>
+            <button type="button" class="btn btn-primary" onclick="wp_do_publish()">发布</button>
+        </div>
+    </div>
+</div>
 <?php
 $content = ob_get_clean();
+
+// 顶栏按钮：保存草稿 + 发布（编辑页铺满，不放 card 内）
+$topbarAction = '<a href="' . url('admin/index.php?page=posts') . '" class="btn btn-sm btn-secondary">返回</a>'
+    . '<button type="button" class="btn btn-sm btn-secondary" onclick="wp_save_draft()">保存草稿</button>'
+    . '<button type="button" class="btn btn-sm btn-primary" onclick="wp_open_publish()">发布</button>';
+
 admin_render_content($content);

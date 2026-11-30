@@ -45,24 +45,25 @@ if (!Auth::isAdmin()) {
     $posts = array_filter($posts, fn($p) => (int)$p['author_id'] === Auth::id());
 }
 
+// 顶栏主操作按钮
+$topbarAction = '<a href="' . url('admin/index.php?page=post_edit') . '" class="btn btn-sm btn-primary">+ 写文章</a>';
+
 ob_start();
 ?>
 <div class="card">
     <div class="card-header">
-        <div style="display:flex; gap:8px; align-items:center;">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <a href="<?php echo url('admin/index.php?page=posts'); ?>" class="btn btn-sm <?php echo $status === 'all' ? 'btn-primary' : 'btn-secondary'; ?>">全部</a>
             <a href="<?php echo url('admin/index.php?page=posts&status=published'); ?>" class="btn btn-sm <?php echo $status === 'published' ? 'btn-primary' : 'btn-secondary'; ?>">已发布</a>
             <a href="<?php echo url('admin/index.php?page=posts&status=draft'); ?>" class="btn btn-sm <?php echo $status === 'draft' ? 'btn-primary' : 'btn-secondary'; ?>">草稿</a>
+            <form method="get" action="<?php echo url('admin/index.php'); ?>" style="display:flex; gap:8px; margin-left:8px;">
+                <input type="hidden" name="page" value="posts">
+                <input type="hidden" name="status" value="<?php echo e($status); ?>">
+                <input type="text" name="search" value="<?php echo e($search); ?>" placeholder="搜索标题或内容..." style="max-width:220px;">
+                <button type="submit" class="btn btn-sm btn-secondary">搜索</button>
+            </form>
         </div>
-        <a href="<?php echo url('admin/index.php?page=post_edit'); ?>" class="btn btn-primary">+ 写文章</a>
     </div>
-
-    <form method="get" action="<?php echo url('admin/index.php'); ?>" style="display:flex; gap:8px; margin-bottom:16px;">
-        <input type="hidden" name="page" value="posts">
-        <input type="hidden" name="status" value="<?php echo e($status); ?>">
-        <input type="text" name="search" value="<?php echo e($search); ?>" placeholder="搜索标题或内容..." style="max-width:320px;">
-        <button type="submit" class="btn btn-secondary">搜索</button>
-    </form>
 
     <?php if ($posts): ?>
     <form method="post" action="">

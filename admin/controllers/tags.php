@@ -37,12 +37,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $tags = Tag::all();
 $editing = isset($_GET['edit']) ? Tag::find((int)$_GET['edit']) : null;
 
+// 顶栏主操作按钮
+$topbarAction = '<button type="button" class="btn btn-sm btn-primary" onclick="wp_toggle_add_tag()">+ 新建标签</button>';
+
 ob_start();
 ?>
-<div class="card">
+<div class="card" id="add-tag-card" style="<?php echo $editing ? '' : 'display:none;'; ?>">
     <div class="card-header">
-        <span class="card-title"><?php echo $editing ? '编辑标签' : '添加标签'; ?></span>
-        <?php if ($editing): ?><a href="<?php echo url('admin/index.php?page=tags'); ?>" class="btn btn-sm btn-secondary">取消编辑</a><?php endif; ?>
+        <span class="card-title"><?php echo $editing ? '编辑标签' : '新建标签'; ?></span>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="wp_toggle_add_tag()">收起</button>
     </div>
     <form method="post" action="" class="form-row" style="align-items:flex-end;">
         <?php echo csrf_field(); ?>

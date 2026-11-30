@@ -46,4 +46,50 @@ class MenuItem
         Database::execute('DELETE FROM menu_items WHERE parent_id = ?', [$id]);
         return Database::execute('DELETE FROM menu_items WHERE id = ?', [$id]);
     }
+
+    /** 批量更新菜单项顺序与层级（用于拖拽排序） */
+    public static function reorder(array $items): void
+    {
+        foreach ($items as $item) {
+            if (!isset($item['id'])) {
+                continue;
+            }
+            Database::execute(
+                'UPDATE menu_items SET parent_id = ?, sort_order = ? WHERE id = ?',
+                [
+                    (int)($item['parent_id'] ?? 0),
+                    (int)($item['sort_order'] ?? 0),
+                    (int)$item['id'],
+                ]
+            );
+        }
+    }
+
+    /** 获取某菜单下的所有菜单项（含层级，供拖拽排序展示） */
+    public static function tree(int $menuId): array
+    {
+        $items = Database::fetchAll(
+            'SELECT * FROM menu_items WHERE menu_id = ? ORDER BY sort_order ASC, id ASC',
+            [$menuId]
+        );
+        $byParent = [];
+        foreach ($items as $item) {
+            $byParent[(int)$item['parent_id']][] = $item;
+        }
+        $result = [];
+        self::build($byParent, 0, $result, 0);
+        return $result;
+    }
+
+    private static function build(array $byParent, int $parentId, array &$result, int $depth): void
+    {
+        if (!isset($byParent[$parentId])) {
+            return;
+        }
+        foreach ($byParent[$parentId] as $item) {
+            $item['depth'] = $depth;
+            $result[] = $item;
+            self::build($byParent, (int)$item['id'], $result, $depth + 1);
+        }
+    }
 }

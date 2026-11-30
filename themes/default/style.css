@@ -38,7 +38,7 @@ a:hover { color: var(--primary-hover); }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; color: var(--text); }
 .brand:hover { color: var(--text); }
 .brand-mark {
-    width: 34px; height: 34px; background: linear-gradient(135deg, #2563eb, #7c3aed);
+    width: 34px; height: 34px; background: #1c1c1c;
     color: #fff; border-radius: 8px; display: flex; align-items: center; justify-content: center;
     font-weight: 700; font-size: 18px;
 }
@@ -254,14 +254,15 @@ a:hover { color: var(--primary-hover); }
 
 /* 页脚 */
 .site-footer {
-    background: #111827; color: #9ca3af; margin-top: 40px;
+    background: #ffffff; color: #6b7280; margin-top: 40px;
+    border-top: 1px solid var(--border);
 }
 .footer-inner { padding: 40px 0; }
-.footer-brand { display: flex; align-items: center; gap: 10px; color: #fff; font-size: 18px; font-weight: 700; margin-bottom: 12px; }
+.footer-brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 18px; font-weight: 700; margin-bottom: 12px; }
 .footer-brand .brand-mark { width: 30px; height: 30px; font-size: 16px; }
 .footer-desc { margin-bottom: 8px; font-size: 14px; }
-.copyright { font-size: 13px; color: #6b7280; }
-.copyright a { color: #9ca3af; text-decoration: underline; }
+.copyright { font-size: 13px; color: #9ca3af; }
+.copyright a { color: #6b7280; text-decoration: underline; }
 
 /* 响应式 */
 @media (max-width: 860px) {

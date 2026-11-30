@@ -60,8 +60,16 @@ function admin_icon(string $name): string
         </nav>
 
         <div class="sidebar-footer">
-            <a href="<?php echo url(); ?>" class="nav-item"><span class="nav-icon"><?php echo admin_icon('home'); ?></span><span>查看站点</span></a>
-            <a href="<?php echo url('admin/logout.php'); ?>" class="nav-item"><span class="nav-icon"><?php echo admin_icon('logout'); ?></span><span>退出登录</span></a>
+            <div class="sidebar-user">
+                <span class="user-chip">
+                    <span class="avatar-circle"><?php echo e(mb_substr(\App\Core\Auth::user()['nickname'] ?? 'U', 0, 1)); ?></span>
+                    <span class="user-info">
+                        <span class="user-name"><?php echo e(\App\Core\Auth::user()['nickname'] ?? ''); ?></span>
+                        <span class="user-role"><?php echo e(\App\Core\Auth::user()['role'] ?? ''); ?></span>
+                    </span>
+                </span>
+                <a href="<?php echo url('admin/logout.php'); ?>" class="logout-btn" title="退出登录"><?php echo admin_icon('logout'); ?></a>
+            </div>
         </div>
     </aside>
 
@@ -72,10 +80,10 @@ function admin_icon(string $name): string
                 <h1 class="page-title"><?php echo e($pageTitle ?? ''); ?></h1>
             </div>
             <div class="topbar-right">
-                <span class="user-chip">
-                    <span class="avatar-circle"><?php echo e(mb_substr(\App\Core\Auth::user()['nickname'] ?? 'U', 0, 1)); ?></span>
-                    <span class="user-name"><?php echo e(\App\Core\Auth::user()['nickname'] ?? ''); ?></span>
-                </span>
+                <?php if (!empty($topbarAction)): ?>
+                    <?php echo $topbarAction; ?>
+                <?php endif; ?>
+                <a href="<?php echo url(); ?>" class="btn btn-sm btn-secondary topbar-site-btn" title="查看站点"><?php echo admin_icon('home'); ?></a>
             </div>
         </header>
 

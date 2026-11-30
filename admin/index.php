@@ -111,11 +111,12 @@ if (!is_file($controllerFile)) {
 // 定义后台渲染函数：接收已生成的 HTML 内容并套用布局
 function admin_render_content(string $html): void
 {
-    global $page, $adminNav, $isAdmin, $pageTitle;
+    global $page, $adminNav, $isAdmin, $pageTitle, $topbarAction;
     $activePage = $page;
     $nav = $adminNav;
     $admin = $isAdmin;
     $content = $html;
+    $topbarAction = $topbarAction ?? '';
     include __DIR__ . '/includes/layout.php';
 }
 

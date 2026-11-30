@@ -26,12 +26,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $pages = Page::all('all');
 
+// 顶栏主操作按钮
+$topbarAction = '<a href="' . url('admin/index.php?page=page_edit') . '" class="btn btn-sm btn-primary">+ 新建页面</a>';
+
 ob_start();
 ?>
 <div class="card">
     <div class="card-header">
         <span class="card-title">全部页面</span>
-        <a href="<?php echo url('admin/index.php?page=page_edit'); ?>" class="btn btn-primary">+ 新建页面</a>
     </div>
     <?php if ($pages): ?>
     <div class="table-wrap">
@@ -45,7 +47,7 @@ ob_start();
                     <td><?php echo $p['status'] === 'published' ? '<span class="badge badge-green">已发布</span>' : '<span class="badge badge-gray">草稿</span>'; ?></td>
                     <td><?php echo e($p['updated_at']); ?></td>
                     <td class="actions">
-                        <a href="<?php echo url('index.php?page=' . e($p['slug'])); ?>" target="_blank" class="btn btn-sm btn-secondary">查看</a>
+                        <a href="<?php echo url('page/' . e($p['slug'])); ?>" target="_blank" class="btn btn-sm btn-secondary">查看</a>
                         <a href="<?php echo url('admin/index.php?page=page_edit&id=' . $p['id']); ?>" class="btn btn-sm btn-secondary">编辑</a>
                         <form method="post" action="" style="display:inline;">
                             <?php echo csrf_field(); ?>

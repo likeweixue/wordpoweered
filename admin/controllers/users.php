@@ -75,12 +75,15 @@ $editing = isset($_GET['edit']) ? User::find((int)$_GET['edit']) : null;
 
 $roleNames = ['admin' => '管理员', 'editor' => '编辑', 'author' => '作者', 'subscriber' => '普通用户'];
 
+// 顶栏主操作按钮
+$topbarAction = '<button type="button" class="btn btn-sm btn-primary" onclick="wp_toggle_add_user()">+ 添加用户</button>';
+
 ob_start();
 ?>
-<div class="card">
+<div class="card" id="add-user-card" style="<?php echo $editing ? '' : 'display:none;'; ?>">
     <div class="card-header">
         <span class="card-title"><?php echo $editing ? '编辑用户' : '添加用户'; ?></span>
-        <?php if ($editing): ?><a href="<?php echo url('admin/index.php?page=users'); ?>" class="btn btn-sm btn-secondary">取消编辑</a><?php endif; ?>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="wp_toggle_add_user()">收起</button>
     </div>
     <form method="post" action="">
         <?php echo csrf_field(); ?>

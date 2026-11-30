@@ -42,12 +42,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $categories = Category::all();
 $editing = isset($_GET['edit']) ? Category::find((int)$_GET['edit']) : null;
 
+// 顶栏主操作按钮
+$topbarAction = '<button type="button" class="btn btn-sm btn-primary" onclick="wp_toggle_add_category()">+ 新建分类</button>';
+
 ob_start();
 ?>
-<div class="card">
+<div class="card" id="add-category-card" style="<?php echo $editing ? '' : 'display:none;'; ?>">
     <div class="card-header">
-        <span class="card-title"><?php echo $editing ? '编辑分类' : '添加分类'; ?></span>
-        <?php if ($editing): ?><a href="<?php echo url('admin/index.php?page=categories'); ?>" class="btn btn-sm btn-secondary">取消编辑</a><?php endif; ?>
+        <span class="card-title"><?php echo $editing ? '编辑分类' : '新建分类'; ?></span>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="wp_toggle_add_category()">收起</button>
     </div>
     <form method="post" action="" class="form-row" style="align-items:flex-end;">
         <?php echo csrf_field(); ?>
