@@ -1,0 +1,155 @@
+<?php
+/**
+ * 用户管理
+ */
+
+declare(strict_types=1);
+
+use App\Models\User;
+use App\Core\Auth;
+use App\Core\Csrf;
+
+$pageTitle = '用户管理';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!Csrf::verify($_POST['_token'] ?? '')) {
+        flash('error', 'CSRF 校验失败。');
+    } else {
+        $action = $_POST['action'] ?? '';
+        if ($action === 'create') {
+            $username = trim($_POST['username'] ?? '');
+            $password = $_POST['password'] ?? '';
+            $email = trim($_POST['email'] ?? '');
+            $role = $_POST['role'] ?? 'subscriber';
+            if (User::findByUsername($username)) {
+                flash('error', '用户名已存在。');
+            } elseif (strlen($password) < 6) {
+                flash('error', '密码至少 6 位。');
+            } else {
+                User::create([
+                    'username' => $username,
+                    'password' => password_hash($password, PASSWORD_DEFAULT),
+                    'nickname' => $_POST['nickname'] ?? $username,
+                    'email' => $email,
+                    'role' => $role,
+                ]);
+                flash('success', '用户已创建。');
+            }
+        } elseif ($action === 'update') {
+            $id = (int)($_POST['id'] ?? 0);
+            $data = [
+                'nickname' => trim($_POST['nickname'] ?? ''),
+                'email' => trim($_POST['email'] ?? ''),
+                'role' => $_POST['role'] ?? 'subscriber',
+            ];
+            if (!empty($_POST['password'])) {
+                if (strlen($_POST['password']) < 6) {
+                    flash('error', '密码至少 6 位。');
+                    redirect('admin/index.php?page=users');
+                }
+                $data['password'] = password_hash($_POST['password'], PASSWORD_DEFAULT);
+            }
+            // 不能降级最后一个管理员
+            $target = User::find($id);
+            if ($target && $target['role'] === 'admin' && Auth::id() === $id && $data['role'] !== 'admin') {
+                flash('error', '不能修改自己的管理员权限。');
+            } else {
+                User::update($id, $data);
+                flash('success', '用户已更新。');
+            }
+        } elseif ($action === 'delete') {
+            $id = (int)($_POST['id'] ?? 0);
+            if ($id === Auth::id()) {
+                flash('error', '不能删除自己的账号。');
+            } else {
+                User::delete($id);
+                flash('success', '用户已删除。');
+            }
+        }
+    }
+    redirect('admin/index.php?page=users');
+}
+
+$users = User::all();
+$editing = isset($_GET['edit']) ? User::find((int)$_GET['edit']) : null;
+
+$roleNames = ['admin' => '管理员', 'editor' => '编辑', 'author' => '作者', 'subscriber' => '普通用户'];
+
+ob_start();
+?>
+<div class="card">
+    <div class="card-header">
+        <span class="card-title"><?php echo $editing ? '编辑用户' : '添加用户'; ?></span>
+        <?php if ($editing): ?><a href="<?php echo url('admin/index.php?page=users'); ?>" class="btn btn-sm btn-secondary">取消编辑</a><?php endif; ?>
+    </div>
+    <form method="post" action="">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="action" value="<?php echo $editing ? 'update' : 'create'; ?>">
+        <?php if ($editing): ?><input type="hidden" name="id" value="<?php echo $editing['id']; ?>"><?php endif; ?>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>用户名</label>
+                <input type="text" name="username" value="<?php echo e($editing['username'] ?? ''); ?>" <?php echo $editing ? 'disabled' : 'required'; ?>>
+            </div>
+            <div class="form-group">
+                <label>昵称</label>
+                <input type="text" name="nickname" value="<?php echo e($editing['nickname'] ?? ''); ?>">
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>邮箱</label>
+                <input type="email" name="email" value="<?php echo e($editing['email'] ?? ''); ?>">
+            </div>
+            <div class="form-group">
+                <label>角色</label>
+                <select name="role">
+                    <?php foreach ($roleNames as $rk => $rn): ?>
+                        <option value="<?php echo $rk; ?>" <?php echo ($editing['role'] ?? 'subscriber') === $rk ? 'selected' : ''; ?>><?php echo $rn; ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label><?php echo $editing ? '重置密码（留空则不修改）' : '密码'; ?></label>
+            <input type="password" name="password" <?php echo $editing ? '' : 'required'; ?> placeholder="<?php echo $editing ? '留空保持原密码' : '至少 6 位'; ?>">
+        </div>
+        <button type="submit" class="btn btn-primary"><?php echo $editing ? '保存修改' : '创建用户'; ?></button>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header"><span class="card-title">所有用户（<?php echo count($users); ?>）</span></div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>邮箱</th><th>角色</th><th>注册时间</th><th>操作</th></tr></thead>
+            <tbody>
+            <?php foreach ($users as $u): ?>
+                <tr>
+                    <td><?php echo $u['id']; ?></td>
+                    <td><?php echo e($u['username']); ?> <?php echo (int)$u['id'] === Auth::id() ? '<span class="badge badge-blue">我</span>' : ''; ?></td>
+                    <td><?php echo e($u['nickname']); ?></td>
+                    <td><?php echo e($u['email']); ?></td>
+                    <td><span class="badge <?php echo $u['role'] === 'admin' ? 'badge-orange' : 'badge-gray'; ?>"><?php echo e($roleNames[$u['role']] ?? $u['role']); ?></span></td>
+                    <td><?php echo e($u['created_at']); ?></td>
+                    <td class="actions">
+                        <a href="<?php echo url('admin/index.php?page=users&edit=' . $u['id']); ?>" class="btn btn-sm btn-secondary">编辑</a>
+                        <?php if ((int)$u['id'] !== Auth::id()): ?>
+                        <form method="post" action="" style="display:inline;">
+                            <?php echo csrf_field(); ?>
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="id" value="<?php echo $u['id']; ?>">
+                            <button type="submit" class="btn btn-sm btn-danger" onclick="return wp_confirm('确定删除这个用户吗？')">删除</button>
+                        </form>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+<?php
+$content = ob_get_clean();
+admin_render_content($content);

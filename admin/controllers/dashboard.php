@@ -1,0 +1,145 @@
+<?php
+/**
+ * 后台仪表盘
+ */
+
+declare(strict_types=1);
+
+use App\Models\Post;
+use App\Models\Comment;
+use App\Models\User;
+use App\Models\Category;
+use App\Models\Tag;
+use App\Models\Attachment;
+
+$postCount = Post::count('all');
+$publishedCount = Post::count('published');
+$draftCount = Post::count('draft');
+$userCount = User::count();
+$commentCount = Comment::count('all');
+$pendingComments = Comment::count('pending');
+$categoryCount = Category::count();
+$tagCount = Tag::count();
+$attachmentCount = Attachment::count();
+
+// 总浏览量
+$totalViews = \App\Core\Database::fetch('SELECT COALESCE(SUM(views),0) AS v FROM posts')['v'];
+
+// 最近文章
+$recentPosts = \App\Core\Database::fetchAll(
+    'SELECT p.*, c.name AS category_name FROM posts p LEFT JOIN categories c ON p.category_id = c.id ORDER BY p.created_at DESC LIMIT 5'
+);
+
+// 最近评论
+$recentComments = \App\Core\Database::fetchAll(
+    'SELECT cm.*, p.title AS post_title FROM comments cm LEFT JOIN posts p ON cm.post_id = p.id ORDER BY cm.created_at DESC LIMIT 5'
+);
+
+$pageTitle = '仪表盘';
+
+ob_start();
+?>
+<div class="stat-grid">
+    <div class="stat-card">
+        <div class="stat-icon orange"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 4h16v4H4V4zm0 6h16v4H4v-4zm0 6h10v4H4v-4z"/></svg></div>
+        <div class="stat-info"><div class="stat-value"><?php echo $postCount; ?></div><div class="stat-label">文章总数</div></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon blue"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3 0-6 1.5-6 4.5V19h12v-1.5C15 14.5 12 13 9 13z"/></svg></div>
+        <div class="stat-info"><div class="stat-value"><?php echo $userCount; ?></div><div class="stat-label">用户数</div></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon green"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 4h18v12H7l-4 4V4z"/></svg></div>
+        <div class="stat-info"><div class="stat-value"><?php echo $commentCount; ?></div><div class="stat-label">评论数</div></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon purple"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 4a8 8 0 0 0-8 8c0 4.4 3.6 8 8 8s8-3.6 8-8-3.6-8-8-8zm-1 4h2v5l4 2.4-.8 1.3L11 14.3V8z"/></svg></div>
+        <div class="stat-info"><div class="stat-value"><?php echo number_format((int)$totalViews); ?></div><div class="stat-label">总浏览量</div></div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">站点概况</span>
+        <a href="<?php echo url('admin/index.php?page=posts'); ?>" class="btn btn-sm btn-secondary">写文章</a>
+    </div>
+    <div class="stat-grid" style="margin-bottom:0;">
+        <div class="stat-card">
+            <div class="stat-info"><div class="stat-value"><?php echo $publishedCount; ?></div><div class="stat-label">已发布</div></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-info"><div class="stat-value"><?php echo $draftCount; ?></div><div class="stat-label">草稿</div></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-info"><div class="stat-value"><?php echo $pendingComments; ?></div><div class="stat-label">待审核评论</div></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-info"><div class="stat-value"><?php echo $categoryCount; ?></div><div class="stat-label">分类</div></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-info"><div class="stat-value"><?php echo $tagCount; ?></div><div class="stat-label">标签</div></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-info"><div class="stat-value"><?php echo $attachmentCount; ?></div><div class="stat-label">附件</div></div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><span class="card-title">最近文章</span></div>
+    <?php if ($recentPosts): ?>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead><tr><th>标题</th><th>分类</th><th>状态</th><th>浏览量</th><th>发布时间</th></tr></thead>
+            <tbody>
+            <?php foreach ($recentPosts as $p): ?>
+                <tr>
+                    <td><a href="<?php echo url('admin/index.php?page=post_edit&id=' . $p['id']); ?>"><?php echo e($p['title']); ?></a></td>
+                    <td><?php echo e($p['category_name'] ?? '—'); ?></td>
+                    <td><?php echo $p['status'] === 'published' ? '<span class="badge badge-green">已发布</span>' : '<span class="badge badge-gray">草稿</span>'; ?></td>
+                    <td><?php echo $p['views']; ?></td>
+                    <td><?php echo e($p['created_at']); ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php else: ?>
+        <div class="empty"><p>还没有文章，点击「写文章」开始创作吧。</p></div>
+    <?php endif; ?>
+</div>
+
+<div class="card">
+    <div class="card-header"><span class="card-title">最近评论</span></div>
+    <?php if ($recentComments): ?>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead><tr><th>作者</th><th>内容</th><th>文章</th><th>状态</th><th>时间</th></tr></thead>
+            <tbody>
+            <?php foreach ($recentComments as $cm): ?>
+                <tr>
+                    <td><?php echo e($cm['author_name']); ?></td>
+                    <td style="max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?php echo e($cm['content']); ?></td>
+                    <td><?php echo e($cm['post_title'] ?? '—'); ?></td>
+                    <td>
+                        <?php
+                        echo match ($cm['status']) {
+                            'approved' => '<span class="badge badge-green">已通过</span>',
+                            'pending' => '<span class="badge badge-orange">待审核</span>',
+                            default => '<span class="badge badge-red">垃圾</span>',
+                        };
+                        ?>
+                    </td>
+                    <td><?php echo e($cm['created_at']); ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php else: ?>
+        <div class="empty"><p>还没有评论。</p></div>
+    <?php endif; ?>
+</div>
+<?php
+$content = ob_get_clean();
+admin_render_content($content);

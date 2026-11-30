@@ -1,0 +1,159 @@
+<?php
+/**
+ * 文章模型
+ */
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Core\Database;
+
+class Post
+{
+    public static function find(int $id): ?array
+    {
+        return Database::fetch(
+            'SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.nickname AS author_name
+             FROM posts p
+             LEFT JOIN categories c ON p.category_id = c.id
+             LEFT JOIN users u ON p.author_id = u.id
+             WHERE p.id = ? LIMIT 1',
+            [$id]
+        );
+    }
+
+    public static function findBySlug(string $slug): ?array
+    {
+        return Database::fetch(
+            'SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.nickname AS author_name
+             FROM posts p
+             LEFT JOIN categories c ON p.category_id = c.id
+             LEFT JOIN users u ON p.author_id = u.id
+             WHERE p.slug = ? AND p.status = ? LIMIT 1',
+            [$slug, 'published']
+        );
+    }
+
+    public static function paginate(int $page = 1, int $perPage = 10, string $status = 'published', ?int $categoryId = null, ?string $search = null): array
+    {
+        $where = [];
+        $params = [];
+        if ($status !== 'all') {
+            $where[] = 'p.status = ?';
+            $params[] = $status;
+        }
+        if ($categoryId !== null) {
+            $where[] = 'p.category_id = ?';
+            $params[] = $categoryId;
+        }
+        if ($search !== null && $search !== '') {
+            $where[] = '(p.title LIKE ? OR p.content LIKE ?)';
+            $params[] = '%' . $search . '%';
+            $params[] = '%' . $search . '%';
+        }
+        $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+        $total = (int)Database::fetch(
+            'SELECT COUNT(*) AS c FROM posts p ' . $whereSql,
+            $params
+        )['c'];
+
+        $offset = ($page - 1) * $perPage;
+        $rows = Database::fetchAll(
+            'SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.nickname AS author_name
+             FROM posts p
+             LEFT JOIN categories c ON p.category_id = c.id
+             LEFT JOIN users u ON p.author_id = u.id
+             ' . $whereSql . '
+             ORDER BY p.created_at DESC
+             LIMIT ' . $perPage . ' OFFSET ' . $offset,
+            $params
+        );
+
+        return ['total' => $total, 'items' => $rows];
+    }
+
+    public static function tags(int $postId): array
+    {
+        return Database::fetchAll(
+            'SELECT t.* FROM tags t
+             JOIN post_tag pt ON pt.tag_id = t.id
+             WHERE pt.post_id = ?
+             ORDER BY t.name ASC',
+            [$postId]
+        );
+    }
+
+    public static function create(array $data): int
+    {
+        return Database::insert(
+            'INSERT INTO posts (title, slug, content, excerpt, status, category_id, author_id, cover, comment_status, views, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NOW(), NOW())',
+            [
+                $data['title'],
+                $data['slug'],
+                $data['content'],
+                $data['excerpt'] ?? '',
+                $data['status'] ?? 'draft',
+                $data['category_id'] ?: null,
+                $data['author_id'],
+                $data['cover'] ?? '',
+                $data['comment_status'] ?? 'open',
+            ]
+        );
+    }
+
+    public static function update(int $id, array $data): int
+    {
+        $sets = [];
+        $params = [];
+        foreach ($data as $key => $value) {
+            $sets[] = "`$key` = ?";
+            $params[] = $value;
+        }
+        $sets[] = 'updated_at = NOW()';
+        $params[] = $id;
+        return Database::execute('UPDATE posts SET ' . implode(', ', $sets) . ' WHERE id = ?', $params);
+    }
+
+    public static function delete(int $id): int
+    {
+        Database::execute('DELETE FROM post_tag WHERE post_id = ?', [$id]);
+        Database::execute('DELETE FROM comments WHERE post_id = ?', [$id]);
+        return Database::execute('DELETE FROM posts WHERE id = ?', [$id]);
+    }
+
+    public static function count(string $status = 'all'): int
+    {
+        if ($status === 'all') {
+            return (int)Database::fetch('SELECT COUNT(*) AS c FROM posts')['c'];
+        }
+        return (int)Database::fetch('SELECT COUNT(*) AS c FROM posts WHERE status = ?', [$status])['c'];
+    }
+
+    /** 同步文章标签 */
+    public static function syncTags(int $postId, array $tagIds): void
+    {
+        Database::execute('DELETE FROM post_tag WHERE post_id = ?', [$postId]);
+        foreach (array_unique($tagIds) as $tagId) {
+            Database::execute('INSERT INTO post_tag (post_id, tag_id) VALUES (?, ?)', [$postId, $tagId]);
+        }
+    }
+
+    /** 浏览量 +1 */
+    public static function incrementViews(int $id): void
+    {
+        Database::execute('UPDATE posts SET views = views + 1 WHERE id = ?', [$id]);
+    }
+
+    /** 归档统计 */
+    public static function archive(): array
+    {
+        return Database::fetchAll(
+            "SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, COUNT(*) AS c
+             FROM posts WHERE status = 'published'
+             GROUP BY ym ORDER BY ym DESC"
+        );
+    }
+}

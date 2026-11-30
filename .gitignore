@@ -1,0 +1,37 @@
+# 依赖与生成文件
+/vendor/
+node_modules/
+
+# 配置文件（含数据库密码，不提交）
+/config/config.php
+
+# 数据库备份
+/backups/
+*.sql
+!install/schema.sql
+
+# 上传文件（运行时生成）
+/public/uploads/*
+!/public/uploads/.gitkeep
+!/public/uploads/index.html
+
+# 日志
+*.log
+
+# 临时文件
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
+
+# IDE 与编辑器
+.idea/
+.vscode/
+*.sublime-*
+
+# 环境文件
+.env
+.env.*
+
+# WorkBuddy 本地工作数据
+.workbuddy/

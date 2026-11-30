@@ -1,0 +1,18 @@
+# Wordpowered Apache 重写规则
+# 需开启 mod_rewrite，并将站点根目录指向 public/
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # 已存在的文件/目录直接访问
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # 后台
+    RewriteRule ^admin/?$ admin/index.php [L]
+
+    # 前台路由统一交给 index.php
+    RewriteRule ^(.*)$ index.php [QSA,L]
+</IfModule>

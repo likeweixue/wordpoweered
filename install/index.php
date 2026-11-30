@@ -1,0 +1,264 @@
+<?php
+/**
+ * Wordpowered 安装向导
+ * 访问 /install/ 完成安装。
+ */
+
+declare(strict_types=1);
+
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
+
+define('WP_ROOT', dirname(__DIR__));
+define('WP_INSTALL', __DIR__);
+
+$configFile = WP_ROOT . '/config/config.php';
+$cfg = is_file($configFile) ? require $configFile : [];
+$installed = !empty($cfg['db']['database']);
+
+if ($installed && !isset($_GET['force'])) {
+    die('系统已安装。如需重新安装，请删除 config/config.php 后重试，或访问 ?force=1。');
+}
+
+$errors = [];
+$success = false;
+$step = $_POST['step'] ?? '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 'install') {
+    $dbHost = trim($_POST['db_host'] ?? '127.0.0.1');
+    $dbPort = (int)($_POST['db_port'] ?? 3306);
+    $dbName = trim($_POST['db_name'] ?? '');
+    $dbUser = trim($_POST['db_user'] ?? '');
+    $dbPass = $_POST['db_pass'] ?? '';
+
+    $siteName = trim($_POST['site_name'] ?? 'Wordpowered');
+    $adminUser = trim($_POST['admin_user'] ?? '');
+    $adminPass = $_POST['admin_pass'] ?? '';
+    $adminEmail = trim($_POST['admin_email'] ?? '');
+
+    // 校验
+    if ($dbName === '' || $dbUser === '') {
+        $errors[] = '请填写完整的数据库信息。';
+    }
+    if ($adminUser === '' || strlen($adminPass) < 6) {
+        $errors[] = '管理员密码至少 6 位。';
+    }
+    if (!filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
+        $errors[] = '请填写有效的邮箱地址。';
+    }
+
+    if (!$errors) {
+        try {
+            $dsn = sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $dbHost, $dbPort);
+            $pdo = new PDO($dsn, $dbUser, $dbPass, [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            ]);
+
+            // 创建数据库（若不存在）
+            $pdo->exec("CREATE DATABASE IF NOT EXISTS `$dbName` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+            $pdo->exec("USE `$dbName`");
+
+            // 导入表结构
+            $schema = file_get_contents(WP_INSTALL . '/schema.sql');
+            $pdo->exec($schema);
+
+            // 创建管理员
+            $hash = password_hash($adminPass, PASSWORD_DEFAULT);
+            $stmt = $pdo->prepare('INSERT INTO users (username, password, nickname, email, role, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
+            $stmt->execute([$adminUser, $hash, $siteName ? '管理员' : $adminUser, $adminEmail, 'admin']);
+
+            // 默认分类与菜单
+            $pdo->exec("INSERT INTO categories (name, slug, description) VALUES ('未分类', 'uncategorized', '默认分类')");
+            $pdo->exec("INSERT INTO menus (name, slug, location) VALUES ('主导航', 'primary', 'primary')");
+            $menuId = (int)$pdo->lastInsertId();
+            $stmt = $pdo->prepare('INSERT INTO menu_items (menu_id, parent_id, title, url, type, target, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)');
+            $stmt->execute([$menuId, 0, '首页', '/', 'custom', '_self', 0]);
+
+            // 默认设置
+            $settings = [
+                'site_name' => $siteName,
+                'site_description' => '又一个 Wordpowered 站点',
+                'site_url' => '',
+                'theme' => 'default',
+                'posts_per_page' => '10',
+                'comment_auto_approve' => '1',
+                'allow_registration' => '0',
+            ];
+            $ins = $pdo->prepare('INSERT INTO settings (`key`, `value`) VALUES (?, ?)');
+            foreach ($settings as $k => $v) {
+                $ins->execute([$k, $v]);
+            }
+
+            // 写入配置文件
+            $baseUrl = (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+            $baseUrl = rtrim($baseUrl, '/') . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/install/index.php')), '/');
+            $baseUrl = str_replace('/install', '', $baseUrl);
+
+            $configContent = "<?php\nreturn " . var_export([
+                'app' => [
+                    'name' => $siteName,
+                    'version' => '1.0.0',
+                    'debug' => false,
+                    'url' => $baseUrl,
+                    'timezone' => 'Asia/Shanghai',
+                ],
+                'db' => [
+                    'host' => $dbHost,
+                    'port' => $dbPort,
+                    'database' => $dbName,
+                    'username' => $dbUser,
+                    'password' => $dbPass,
+                    'charset' => 'utf8mb4',
+                ],
+                'security' => [
+                    'session_name' => 'wordpowered_session',
+                    'csrf_token' => true,
+                ],
+            ], true) . ";\n";
+
+            file_put_contents($configFile, $configContent);
+
+            $success = true;
+        } catch (Throwable $e) {
+            $errors[] = '数据库连接失败：' . $e->getMessage();
+        }
+    }
+}
+
+// 检查 PHP 版本
+$phpOk = version_compare(PHP_VERSION, '8.0.0', '>=');
+$pdoOk = extension_loaded('pdo_mysql');
+$mbOk = extension_loaded('mbstring');
+$gdOk = extension_loaded('gd') || extension_loaded('fileinfo');
+$writeOk = is_writable(WP_ROOT . '/config') && is_writable(WP_ROOT . '/public/uploads');
+
+function check_item(bool $ok, string $label): string
+{
+    $icon = $ok ? '<span style="color:#0a7ea4">✓</span>' : '<span style="color:#e5484d">✗</span>';
+    return '<li>' . $icon . ' ' . htmlspecialchars($label) . '</li>';
+}
+?>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wordpowered 安装向导</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f5f5; color: #1c1c1c; line-height: 1.6; }
+    .wrap { max-width: 560px; margin: 40px auto; padding: 0 20px; }
+    .logo { text-align: center; margin-bottom: 24px; }
+    .logo h1 { font-size: 26px; font-weight: 700; }
+    .logo p { color: #888; font-size: 13px; }
+    .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 28px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    h2 { font-size: 17px; margin-bottom: 18px; }
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    input[type=text], input[type=password], input[type=number] { width: 100%; padding: 9px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; }
+    input:focus { outline: none; border-color: #0a7ea4; box-shadow: 0 0 0 2px rgba(10,126,164,.15); }
+    .row { display: flex; gap: 12px; }
+    .row .field { flex: 1; }
+    .btn { display: block; width: 100%; padding: 11px; background: #0a7ea4; color: #fff; border: none; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .btn:hover { background: #0b6a88; }
+    .checks { background: #fafafa; border: 1px solid #eee; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; }
+    .checks ul { list-style: none; font-size: 13px; }
+    .checks li { padding: 2px 0; }
+    .error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 12px 16px; border-radius: 8px; margin-bottom: 18px; font-size: 13px; }
+    .success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 16px; border-radius: 8px; margin-bottom: 18px; font-size: 14px; }
+    .success a { color: #0a7ea4; font-weight: 600; }
+    .divider { border: none; border-top: 1px solid #eee; margin: 20px 0; }
+    .section-title { font-size: 13px; font-weight: 700; color: #666; text-transform: uppercase; letter-spacing: .5px; margin: 20px 0 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <div class="logo">
+        <h1>Wordpowered</h1>
+        <p>博客系统安装向导</p>
+    </div>
+
+    <?php if ($success): ?>
+        <div class="card">
+            <div class="success">
+                <strong>安装成功！</strong><br>
+                请立即删除 <code>install/</code> 目录以确保安全。<br><br>
+                <a href="<?php echo htmlspecialchars($baseUrl ?? ''); ?>/">访问前台 →</a>
+                &nbsp;|&nbsp;
+                <a href="<?php echo htmlspecialchars($baseUrl ?? ''); ?>/admin/">进入后台 →</a>
+            </div>
+        </div>
+    <?php else: ?>
+        <div class="card">
+            <h2>环境检查</h2>
+            <div class="checks">
+                <ul>
+                    <?php
+                    echo check_item($phpOk, 'PHP 版本 >= 8.0（当前 ' . PHP_VERSION . '）');
+                    echo check_item($pdoOk, 'PDO MySQL 扩展');
+                    echo check_item($mbOk, 'mbstring 扩展');
+                    echo check_item($gdOk, 'GD 或 fileinfo 扩展');
+                    echo check_item($writeOk, 'config/ 与 uploads/ 目录可写');
+                    ?>
+                </ul>
+            </div>
+
+            <?php if ($errors): ?>
+                <div class="error"><?php echo implode('<br>', array_map('htmlspecialchars', $errors)); ?></div>
+            <?php endif; ?>
+
+            <form method="post" action="">
+                <input type="hidden" name="step" value="install">
+                <div class="section-title">数据库设置</div>
+                <div class="row">
+                    <div class="field">
+                        <label>数据库主机</label>
+                        <input type="text" name="db_host" value="127.0.0.1" required>
+                    </div>
+                    <div class="field" style="max-width:100px;">
+                        <label>端口</label>
+                        <input type="number" name="db_port" value="3306" required>
+                    </div>
+                </div>
+                <div class="field">
+                    <label>数据库名</label>
+                    <input type="text" name="db_name" placeholder="wordpowered" required>
+                </div>
+                <div class="field">
+                    <label>数据库用户名</label>
+                    <input type="text" name="db_user" required>
+                </div>
+                <div class="field">
+                    <label>数据库密码</label>
+                    <input type="password" name="db_pass">
+                </div>
+
+                <div class="divider"></div>
+                <div class="section-title">站点设置</div>
+                <div class="field">
+                    <label>站点名称</label>
+                    <input type="text" name="site_name" value="Wordpowered" required>
+                </div>
+
+                <div class="divider"></div>
+                <div class="section-title">管理员账号</div>
+                <div class="field">
+                    <label>用户名</label>
+                    <input type="text" name="admin_user" placeholder="admin" required>
+                </div>
+                <div class="field">
+                    <label>密码（至少 6 位）</label>
+                    <input type="password" name="admin_pass" required>
+                </div>
+                <div class="field">
+                    <label>邮箱</label>
+                    <input type="text" name="admin_email" placeholder="admin@example.com" required>
+                </div>
+
+                <button type="submit" class="btn">开始安装</button>
+            </form>
+        </div>
+    <?php endif; ?>
+</div>
+</body>
+</html>

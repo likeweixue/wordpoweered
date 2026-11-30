@@ -1,0 +1,210 @@
+<?php
+/**
+ * 前台入口
+ * 路由：首页 / 文章页 /article/{slug} / 分类 /category/{slug} / 标签 /tag/{slug} / 页面 /page/{slug} / 搜索 /search
+ */
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/app/bootstrap.php';
+
+use App\Models\Post;
+use App\Models\Category;
+use App\Models\Tag;
+use App\Models\Page;
+use App\Models\Menu;
+use App\Models\Comment;
+use App\Core\Markdown;
+use App\Core\Csrf;
+
+if (!is_installed()) {
+    header('Location: ' . url('install/'));
+    exit;
+}
+
+// 解析请求路径
+$requestUri = $_SERVER['REQUEST_URI'] ?? '/';
+$path = parse_url($requestUri, PHP_URL_PATH) ?: '/';
+
+// 兼容子目录部署：若 SCRIPT_NAME 含子目录前缀则剥离
+$scriptName = $_SERVER['SCRIPT_NAME'] ?? '/index.php';
+$baseDir = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+// 去掉可能因重写而带的 /public 尾巴
+if (str_ends_with($baseDir, '/public')) {
+    $baseDir = substr($baseDir, 0, -7);
+}
+if ($baseDir !== '' && $baseDir !== '/' && str_starts_with($path, $baseDir)) {
+    $path = substr($path, strlen($baseDir));
+}
+$path = '/' . trim($path, '/');
+if ($path === '') {
+    $path = '/';
+}
+
+// 加载主题
+$theme = setting('theme', 'default');
+$themeDir = WP_THEMES . '/' . $theme;
+
+// 前台公共函数
+function render_template(string $template, array $data = []): void
+{
+    global $themeDir;
+    extract($data, EXTR_SKIP);
+    $file = $themeDir . '/' . $template . '.php';
+    if (is_file($file)) {
+        include $file;
+    } else {
+        echo '模板文件不存在：' . $template;
+    }
+}
+
+// 当前站点信息
+$siteName = setting('site_name', 'Wordpowered');
+$siteDesc = setting('site_description', '');
+
+// 路由分发
+if ($path === '/' || $path === '/index.php') {
+    // 首页
+    $perPage = (int)setting('posts_per_page', '10');
+    $pageNum = max(1, (int)($_GET['p'] ?? 1));
+    $result = Post::paginate($pageNum, $perPage, 'published');
+    $posts = $result['items'];
+    $total = $result['total'];
+    $totalPages = max(1, (int)ceil($total / $perPage));
+
+    // 轮播图：取有封面的最新 3 篇文章
+    $slides = array_values(array_filter($posts, fn($p) => !empty($p['cover'])));
+    $slides = array_slice($slides, 0, 3);
+
+    render_template('header', ['pageTitle' => $siteName]);
+    render_template('home', compact('posts', 'slides', 'pageNum', 'totalPages'));
+    render_template('footer');
+
+} elseif (preg_match('#^/article/([^/]+)$#', $path, $m)) {
+    // 文章详情
+    $post = Post::findBySlug($m[1]);
+    if ($post === null) {
+        http_response_code(404);
+        render_template('header', ['pageTitle' => '文章不存在']);
+        echo '<div class="container"><div class="not-found"><h2>404</h2><p>文章不存在或已删除。</p><a href="' . url() . '">返回首页</a></div></div>';
+        render_template('footer');
+        exit;
+    }
+    Post::incrementViews($post['id']);
+    $tags = Post::tags($post['id']);
+    $comments = $post['comment_status'] === 'open' ? Comment::byPost($post['id']) : [];
+
+    // 处理评论提交
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $post['comment_status'] === 'open') {
+        if (!Csrf::verify($_POST['_token'] ?? '')) {
+            flash('error', '会话已过期，请重试。');
+        } else {
+            $authorName = trim($_POST['author_name'] ?? '');
+            $content = trim($_POST['content'] ?? '');
+            $email = trim($_POST['email'] ?? '');
+            if ($authorName === '' || $content === '') {
+                flash('error', '请填写昵称和评论内容。');
+            } else {
+                Comment::create([
+                    'post_id' => $post['id'],
+                    'user_id' => \App\Core\Auth::id() ?: null,
+                    'author_name' => $authorName,
+                    'email' => $email,
+                    'content' => $content,
+                ]);
+                flash('success', '评论已提交' . (setting('comment_auto_approve', '1') === '1' ? '' : '，待审核后显示') . '。');
+            }
+        }
+        redirect('article/' . $post['slug'] . '#comments');
+    }
+
+    render_template('header', ['pageTitle' => $post['title']]);
+    render_template('single', compact('post', 'tags', 'comments'));
+    render_template('footer');
+
+} elseif (preg_match('#^/category/([^/]+)$#', $path, $m)) {
+    // 分类归档
+    $category = Category::findBySlug($m[1]);
+    if ($category === null) {
+        http_response_code(404);
+        render_template('header', ['pageTitle' => '分类不存在']);
+        echo '<div class="container"><div class="not-found"><h2>404</h2><p>分类不存在。</p></div></div>';
+        render_template('footer');
+        exit;
+    }
+    $perPage = (int)setting('posts_per_page', '10');
+    $pageNum = max(1, (int)($_GET['p'] ?? 1));
+    $result = Post::paginate($pageNum, $perPage, 'published', $category['id']);
+    $posts = $result['items'];
+    $totalPages = max(1, (int)ceil($result['total'] / $perPage));
+
+    render_template('header', ['pageTitle' => $category['name']]);
+    render_template('archive', compact('posts', 'pageNum', 'totalPages', 'category'));
+    render_template('footer');
+
+} elseif (preg_match('#^/tag/([^/]+)$#', $path, $m)) {
+    // 标签归档
+    $tag = Tag::findBySlug($m[1]);
+    if ($tag === null) {
+        http_response_code(404);
+        render_template('header', ['pageTitle' => '标签不存在']);
+        echo '<div class="container"><div class="not-found"><h2>404</h2><p>标签不存在。</p></div></div>';
+        render_template('footer');
+        exit;
+    }
+    // 通过 post_tag 查询
+    $perPage = (int)setting('posts_per_page', '10');
+    $pageNum = max(1, (int)($_GET['p'] ?? 1));
+    $total = (int)\App\Core\Database::fetch(
+        "SELECT COUNT(*) AS c FROM post_tag pt JOIN posts p ON p.id = pt.post_id WHERE pt.tag_id = ? AND p.status = 'published'",
+        [$tag['id']]
+    )['c'];
+    $offset = ($pageNum - 1) * $perPage;
+    $posts = \App\Core\Database::fetchAll(
+        "SELECT p.*, c.name AS category_name, c.slug AS category_slug
+         FROM post_tag pt
+         JOIN posts p ON p.id = pt.post_id
+         LEFT JOIN categories c ON p.category_id = c.id
+         WHERE pt.tag_id = ? AND p.status = 'published'
+         ORDER BY p.created_at DESC LIMIT $perPage OFFSET $offset",
+        [$tag['id']]
+    );
+    $totalPages = max(1, (int)ceil($total / $perPage));
+
+    render_template('header', ['pageTitle' => '标签：' . $tag['name']]);
+    render_template('archive', compact('posts', 'pageNum', 'totalPages', 'tag'));
+    render_template('footer');
+
+} elseif (preg_match('#^/page/([^/]+)$#', $path, $m)) {
+    // 独立页面
+    $page = Page::findBySlug($m[1]);
+    if ($page === null) {
+        http_response_code(404);
+        render_template('header', ['pageTitle' => '页面不存在']);
+        echo '<div class="container"><div class="not-found"><h2>404</h2><p>页面不存在。</p></div></div>';
+        render_template('footer');
+        exit;
+    }
+    render_template('header', ['pageTitle' => $page['title']]);
+    render_template('page', compact('page'));
+    render_template('footer');
+
+} elseif ($path === '/search') {
+    // 搜索
+    $q = trim($_GET['q'] ?? '');
+    $perPage = (int)setting('posts_per_page', '10');
+    $pageNum = max(1, (int)($_GET['p'] ?? 1));
+    $result = Post::paginate($pageNum, $perPage, 'published', null, $q);
+    $posts = $result['items'];
+    $totalPages = max(1, (int)ceil($result['total'] / $perPage));
+
+    render_template('header', ['pageTitle' => '搜索：' . $q]);
+    render_template('archive', compact('posts', 'pageNum', 'totalPages', 'q'));
+    render_template('footer');
+
+} else {
+    http_response_code(404);
+    render_template('header', ['pageTitle' => '页面不存在']);
+    echo '<div class="container"><div class="not-found"><h2>404</h2><p>页面不存在。</p><a href="' . url() . '">返回首页</a></div></div>';
+    render_template('footer');
+}

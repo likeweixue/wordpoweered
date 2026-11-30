@@ -1,0 +1,97 @@
+<?php
+/**
+ * 标签管理
+ */
+
+declare(strict_types=1);
+
+use App\Models\Tag;
+use App\Core\Csrf;
+
+$pageTitle = '标签';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!Csrf::verify($_POST['_token'] ?? '')) {
+        flash('error', 'CSRF 校验失败。');
+    } else {
+        $action = $_POST['action'] ?? '';
+        if ($action === 'create') {
+            $name = trim($_POST['name'] ?? '');
+            $slug = trim($_POST['slug'] ?? '') ?: preg_replace('/[^a-zA-Z0-9\x{4e00}-\x{9fa5}-]+/u', '-', $name);
+            if ($name) {
+                Tag::create(['name' => $name, 'slug' => trim($slug, '-') ?: 'tag-' . time()]);
+                flash('success', '标签已添加。');
+            }
+        } elseif ($action === 'update') {
+            $id = (int)($_POST['id'] ?? 0);
+            Tag::update($id, ['name' => trim($_POST['name'] ?? ''), 'slug' => trim($_POST['slug'] ?? '')]);
+            flash('success', '标签已更新。');
+        } elseif ($action === 'delete') {
+            Tag::delete((int)($_POST['id'] ?? 0));
+            flash('success', '标签已删除。');
+        }
+    }
+    redirect('admin/index.php?page=tags');
+}
+
+$tags = Tag::all();
+$editing = isset($_GET['edit']) ? Tag::find((int)$_GET['edit']) : null;
+
+ob_start();
+?>
+<div class="card">
+    <div class="card-header">
+        <span class="card-title"><?php echo $editing ? '编辑标签' : '添加标签'; ?></span>
+        <?php if ($editing): ?><a href="<?php echo url('admin/index.php?page=tags'); ?>" class="btn btn-sm btn-secondary">取消编辑</a><?php endif; ?>
+    </div>
+    <form method="post" action="" class="form-row" style="align-items:flex-end;">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="action" value="<?php echo $editing ? 'update' : 'create'; ?>">
+        <?php if ($editing): ?><input type="hidden" name="id" value="<?php echo $editing['id']; ?>"><?php endif; ?>
+        <div class="form-group" style="flex:2;">
+            <label>名称</label>
+            <input type="text" name="name" value="<?php echo e($editing['name'] ?? ''); ?>" required>
+        </div>
+        <div class="form-group" style="flex:2;">
+            <label>别名 (slug)</label>
+            <input type="text" name="slug" value="<?php echo e($editing['slug'] ?? ''); ?>" placeholder="留空自动生成">
+        </div>
+        <div class="form-group">
+            <button type="submit" class="btn btn-primary"><?php echo $editing ? '保存' : '添加'; ?></button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header"><span class="card-title">全部标签</span></div>
+    <?php if ($tags): ?>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead><tr><th>名称</th><th>别名</th><th>文章数</th><th>操作</th></tr></thead>
+            <tbody>
+            <?php foreach ($tags as $t): ?>
+                <tr>
+                    <td><span class="badge badge-orange"># <?php echo e($t['name']); ?></span></td>
+                    <td><code><?php echo e($t['slug']); ?></code></td>
+                    <td><?php echo $t['post_count']; ?></td>
+                    <td class="actions">
+                        <a href="<?php echo url('admin/index.php?page=tags&edit=' . $t['id']); ?>" class="btn btn-sm btn-secondary">编辑</a>
+                        <form method="post" action="" style="display:inline;">
+                            <?php echo csrf_field(); ?>
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="id" value="<?php echo $t['id']; ?>">
+                            <button type="submit" class="btn btn-sm btn-danger" onclick="return wp_confirm('确定删除这个标签吗？')">删除</button>
+                        </form>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php else: ?>
+        <div class="empty"><p>还没有标签。</p></div>
+    <?php endif; ?>
+</div>
+<?php
+$content = ob_get_clean();
+admin_render_content($content);

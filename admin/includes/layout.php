@@ -1,0 +1,100 @@
+<?php
+/**
+ * 后台布局（Cloudflare 风格）
+ * 左侧菜单分组，右侧内容区
+ */
+
+declare(strict_types=1);
+
+// 图标函数（复古 SVG）
+function admin_icon(string $name): string
+{
+    $icons = [
+        'home'     => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></svg>',
+        'article'  => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 4h16v4H4V4zm0 6h16v4H4v-4zm0 6h10v4H4v-4z"/></svg>',
+        'folder'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5z"/></svg>',
+        'tag'      => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M20 4h-9.6L3 11.4 12.6 21 20 13.6V4zm-4 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>',
+        'file'     => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 2h9l5 5v15H6V2zm8 1.5V7h3.5L14 3.5z"/></svg>',
+        'comment'  => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 4h18v12H7l-4 4V4z"/></svg>',
+        'image'    => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 4h18v16H3V4zm2 2v10l4-4 3 3 3-3 4 4V6H5z"/></svg>',
+        'palette'  => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20c1 0 1.5-.8 1.5-1.5 0-.4-.1-.7-.3-1-.2-.3-.3-.6-.3-.9 0-.8.7-1.5 1.5-1.5H16a6 6 0 0 0 6-6c0-5-4.5-9.1-10-9.1z"/></svg>',
+        'menu'     => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/></svg>',
+        'settings' => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 4l-1.6-1.3.4-2-2-.7-.9 1.8a7 7 0 0 0-1.7-1l.2-2-2-.7-1 1.8a7 7 0 0 0-1.9 0l-1-1.8-2 .7.2 2a7 7 0 0 0-1.7 1l-.9-1.8-2 .7.4 2L3 12l1.6 1.3-.4 2 2 .7.9-1.8a7 7 0 0 0 1.7 1l-.2 2 2 .7 1-1.8a7 7 0 0 0 1.9 0l1 1.8 2-.7-.2-2a7 7 0 0 0 1.7-1l.9 1.8 2-.7-.4-2L21 12z"/></svg>',
+        'people'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3 0-6 1.5-6 4.5V19h12v-1.5C15 14.5 12 13 9 13zm7-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c.5 0 1 .1 1.5.2 1 .3 1.8.8 2.5 1.4.3-.5.5-1.1.5-1.6 0-2.6-2.5-4-5.5-4 .6 0 1 .4 1 1s-.4 1-1 1c.3 0 .6.1.9.2.2.4.3.8.3 1.3.1.3.2.5.2.8.2-.1.4-.3.6-.3z"/></svg>',
+        'database' => '<svg viewBox="0 0 24 24" width="18" height="18"><ellipse fill="currentColor" cx="12" cy="5" rx="8" ry="3"/><path fill="currentColor" d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5c0 1.7-3.6 3-8 3s-8-1.3-8-3zm0 9v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7c0 1.7-3.6 3-8 3s-8-1.3-8-3z"/></svg>',
+        'logout'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M5 3h9v2H5v14h9v2H5V3zm12 5l-1.4 1.4L18.2 12H9v2h9.2l-2.6 2.6L17 18l5-5-5-5z"/></svg>',
+    ];
+    return $icons[$name] ?? $icons['file'];
+}
+?>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title><?php echo e($pageTitle ?? '后台'); ?> - <?php echo e(setting('site_name', 'Wordpowered')); ?></title>
+<link rel="stylesheet" href="<?php echo url('admin/assets/css/admin.css'); ?>">
+</head>
+<body>
+<div class="admin-shell">
+    <!-- 侧边栏 -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <a href="<?php echo url('admin/'); ?>">
+                <span class="brand-dot"></span>
+                <span class="brand-name">Wordpowered</span>
+            </a>
+        </div>
+
+        <nav class="sidebar-nav">
+            <?php foreach ($nav as $group => $items): ?>
+                <div class="nav-group"><?php echo e($group); ?></div>
+                <?php foreach ($items as $key => $item): ?>
+                    <a href="<?php echo url('admin/index.php?page=' . $key); ?>"
+                       class="nav-item <?php echo ($activePage === $key) ? 'active' : ''; ?>">
+                        <span class="nav-icon"><?php echo admin_icon($item[1]); ?></span>
+                        <span><?php echo e($item[0]); ?></span>
+                    </a>
+                <?php endforeach; ?>
+            <?php endforeach; ?>
+        </nav>
+
+        <div class="sidebar-footer">
+            <a href="<?php echo url(); ?>" class="nav-item"><span class="nav-icon"><?php echo admin_icon('home'); ?></span><span>查看站点</span></a>
+            <a href="<?php echo url('admin/logout.php'); ?>" class="nav-item"><span class="nav-icon"><?php echo admin_icon('logout'); ?></span><span>退出登录</span></a>
+        </div>
+    </aside>
+
+    <!-- 主区域 -->
+    <div class="main-area">
+        <header class="topbar">
+            <div class="topbar-left">
+                <h1 class="page-title"><?php echo e($pageTitle ?? ''); ?></h1>
+            </div>
+            <div class="topbar-right">
+                <span class="user-chip">
+                    <span class="avatar-circle"><?php echo e(mb_substr(\App\Core\Auth::user()['nickname'] ?? 'U', 0, 1)); ?></span>
+                    <span class="user-name"><?php echo e(\App\Core\Auth::user()['nickname'] ?? ''); ?></span>
+                </span>
+            </div>
+        </header>
+
+        <main class="content">
+            <?php
+            // 闪现消息
+            $flashes = flash();
+            if ($flashes) {
+                foreach ($flashes as $type => $messages) {
+                    foreach ($messages as $msg) {
+                        echo '<div class="alert alert-' . e($type) . '">' . e($msg) . '</div>';
+                    }
+                }
+            }
+            ?>
+            <?php echo $content ?? ''; ?>
+        </main>
+    </div>
+</div>
+<script src="<?php echo url('admin/assets/js/admin.js'); ?>"></script>
+</body>
+</html>

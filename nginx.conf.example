@@ -1,0 +1,45 @@
+# Wordpowered Nginx 配置示例
+# 将 root 指向 public/ 目录
+
+server {
+    listen 80;
+    server_name example.com;
+
+    root /www/sites/example.com/public;
+    index index.php;
+
+    # 静态文件缓存
+    location ~* \.(jpg|jpeg|png|gif|webp|svg|css|js|ico)$ {
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # 上传文件目录
+    location /uploads/ {
+        expires 7d;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # 后台入口
+    location /admin/ {
+        try_files $uri $uri/ /admin/index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass 127.0.0.1:9000;   # 或 unix:/run/php/php8.0-fpm.sock
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_index index.php;
+    }
+
+    # 禁止访问敏感文件
+    location ~ /\.(ht|git|svn) {
+        deny all;
+    }
+    location ~ ^/(config|app|install)/ {
+        deny all;
+    }
+}

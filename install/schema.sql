@@ -1,0 +1,144 @@
+-- Wordpowered 数据库结构
+-- 适用于 MySQL 8.0+ / MariaDB 10.3+
+
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- 用户表
+CREATE TABLE IF NOT EXISTS `users` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `username` VARCHAR(60) NOT NULL,
+  `password` VARCHAR(255) NOT NULL,
+  `nickname` VARCHAR(60) NOT NULL DEFAULT '',
+  `email` VARCHAR(120) NOT NULL DEFAULT '',
+  `role` ENUM('admin','editor','author','subscriber') NOT NULL DEFAULT 'subscriber',
+  `avatar` VARCHAR(255) NOT NULL DEFAULT '',
+  `bio` TEXT NULL,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_username` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 分类表
+CREATE TABLE IF NOT EXISTS `categories` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(120) NOT NULL,
+  `slug` VARCHAR(120) NOT NULL,
+  `description` TEXT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_slug` (`slug`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 标签表
+CREATE TABLE IF NOT EXISTS `tags` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(120) NOT NULL,
+  `slug` VARCHAR(120) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_slug` (`slug`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 文章表
+CREATE TABLE IF NOT EXISTS `posts` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(255) NOT NULL,
+  `slug` VARCHAR(255) NOT NULL,
+  `content` LONGTEXT NOT NULL,
+  `excerpt` TEXT NULL,
+  `status` ENUM('published','draft') NOT NULL DEFAULT 'draft',
+  `comment_status` ENUM('open','closed') NOT NULL DEFAULT 'open',
+  `category_id` INT UNSIGNED NULL,
+  `author_id` INT UNSIGNED NOT NULL,
+  `cover` VARCHAR(255) NOT NULL DEFAULT '',
+  `views` INT UNSIGNED NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL,
+  `updated_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_slug` (`slug`),
+  KEY `idx_category` (`category_id`),
+  KEY `idx_status` (`status`),
+  KEY `idx_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 文章-标签关联表
+CREATE TABLE IF NOT EXISTS `post_tag` (
+  `post_id` INT UNSIGNED NOT NULL,
+  `tag_id` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`post_id`, `tag_id`),
+  KEY `idx_tag` (`tag_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 评论表
+CREATE TABLE IF NOT EXISTS `comments` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `post_id` INT UNSIGNED NOT NULL,
+  `user_id` INT UNSIGNED NULL,
+  `author_name` VARCHAR(60) NOT NULL,
+  `email` VARCHAR(120) NOT NULL DEFAULT '',
+  `content` TEXT NOT NULL,
+  `status` ENUM('pending','approved','spam') NOT NULL DEFAULT 'pending',
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_post` (`post_id`),
+  KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 独立页面表
+CREATE TABLE IF NOT EXISTS `pages` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(255) NOT NULL,
+  `slug` VARCHAR(255) NOT NULL,
+  `content` LONGTEXT NOT NULL,
+  `status` ENUM('published','draft') NOT NULL DEFAULT 'published',
+  `author_id` INT UNSIGNED NOT NULL,
+  `created_at` DATETIME NOT NULL,
+  `updated_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_slug` (`slug`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 附件表
+CREATE TABLE IF NOT EXISTS `attachments` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `filename` VARCHAR(255) NOT NULL,
+  `path` VARCHAR(255) NOT NULL,
+  `mime` VARCHAR(120) NOT NULL DEFAULT '',
+  `size` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `user_id` INT UNSIGNED NULL,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 菜单表
+CREATE TABLE IF NOT EXISTS `menus` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(120) NOT NULL,
+  `slug` VARCHAR(120) NOT NULL,
+  `location` VARCHAR(60) NOT NULL DEFAULT 'primary',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 菜单项表
+CREATE TABLE IF NOT EXISTS `menu_items` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `menu_id` INT UNSIGNED NOT NULL,
+  `parent_id` INT UNSIGNED NOT NULL DEFAULT 0,
+  `title` VARCHAR(120) NOT NULL,
+  `url` VARCHAR(255) NOT NULL,
+  `type` VARCHAR(20) NOT NULL DEFAULT 'custom',
+  `target` VARCHAR(20) NOT NULL DEFAULT '_self',
+  `sort_order` INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_menu` (`menu_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 设置表
+CREATE TABLE IF NOT EXISTS `settings` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `key` VARCHAR(120) NOT NULL,
+  `value` LONGTEXT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_key` (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET FOREIGN_KEY_CHECKS = 1;

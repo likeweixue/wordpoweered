@@ -1,0 +1,84 @@
+<?php
+/**
+ * 评论模型
+ */
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Core\Database;
+
+class Comment
+{
+    public static function paginate(int $page = 1, int $perPage = 20, string $status = 'all'): array
+    {
+        $where = '';
+        $params = [];
+        if ($status !== 'all') {
+            $where = 'WHERE c.status = ?';
+            $params[] = $status;
+        }
+        $total = (int)Database::fetch('SELECT COUNT(*) AS c FROM comments c ' . $where, $params)['c'];
+        $offset = ($page - 1) * $perPage;
+        $items = Database::fetchAll(
+            'SELECT c.*, p.title AS post_title, p.slug AS post_slug, u.nickname AS author_name
+             FROM comments c
+             LEFT JOIN posts p ON c.post_id = p.id
+             LEFT JOIN users u ON c.user_id = u.id
+             ' . $where . '
+             ORDER BY c.created_at DESC
+             LIMIT ' . $perPage . ' OFFSET ' . $offset,
+            $params
+        );
+        return ['total' => $total, 'items' => $items];
+    }
+
+    /** 某文章已审核通过的评论 */
+    public static function byPost(int $postId): array
+    {
+        return Database::fetchAll(
+            "SELECT c.*, u.nickname AS author_name
+             FROM comments c
+             LEFT JOIN users u ON c.user_id = u.id
+             WHERE c.post_id = ? AND c.status = 'approved'
+             ORDER BY c.created_at ASC",
+            [$postId]
+        );
+    }
+
+    public static function create(array $data): int
+    {
+        $autoApprove = (int)setting('comment_auto_approve', 1);
+        return Database::insert(
+            'INSERT INTO comments (post_id, user_id, author_name, email, content, status, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, NOW())',
+            [
+                $data['post_id'],
+                $data['user_id'] ?: null,
+                $data['author_name'],
+                $data['email'] ?? '',
+                $data['content'],
+                $autoApprove ? 'approved' : 'pending',
+            ]
+        );
+    }
+
+    public static function updateStatus(int $id, string $status): int
+    {
+        return Database::execute('UPDATE comments SET status = ? WHERE id = ?', [$status, $id]);
+    }
+
+    public static function delete(int $id): int
+    {
+        return Database::execute('DELETE FROM comments WHERE id = ?', [$id]);
+    }
+
+    public static function count(string $status = 'all'): int
+    {
+        if ($status === 'all') {
+            return (int)Database::fetch('SELECT COUNT(*) AS c FROM comments')['c'];
+        }
+        return (int)Database::fetch('SELECT COUNT(*) AS c FROM comments WHERE status = ?', [$status])['c'];
+    }
+}

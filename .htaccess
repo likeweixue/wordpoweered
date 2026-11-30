@@ -1,0 +1,37 @@
+# Wordpowered 根目录重写规则
+# DocumentRoot 指向项目根目录
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # 根目录直接交给前台入口
+    RewriteRule ^$ public/index.php [L]
+
+    # 直接访问已存在的文件/目录
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # 后台
+    RewriteRule ^admin/(.*)$ admin/$1 [L]
+
+    # 安装
+    RewriteRule ^install/(.*)$ install/$1 [L]
+
+    # 上传文件直接访问
+    RewriteRule ^uploads/(.*)$ public/uploads/$1 [L]
+
+    # 主题静态资源
+    RewriteRule ^themes/(.*)$ themes/$1 [L]
+
+    # 前台路由：其余请求交给 public/index.php
+    RewriteRule ^(.*)$ public/index.php [QSA,L]
+</IfModule>
+
+# 禁止访问敏感目录
+<IfModule mod_authz_core.c>
+    <FilesMatch "^(config\.php|.*\.sql|.*\.md)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>

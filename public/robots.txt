@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /config/
+Disallow: /app/
+Disallow: /install/
