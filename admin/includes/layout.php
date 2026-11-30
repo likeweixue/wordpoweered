@@ -40,7 +40,7 @@ function admin_icon(string $name): string
     <!-- 侧边栏 -->
     <aside class="sidebar">
         <div class="sidebar-brand">
-            <a href="<?php echo url('admin/'); ?>">
+            <a href="<?php echo url(); ?>" title="返回前台首页">
                 <span class="brand-dot"></span>
                 <span class="brand-name">Wordpowered</span>
             </a>
@@ -77,13 +77,15 @@ function admin_icon(string $name): string
     <div class="main-area">
         <header class="topbar">
             <div class="topbar-left">
+                <button type="button" class="sidebar-toggle" onclick="wp_toggle_sidebar()" title="折叠/展开菜单栏">
+                    <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/></svg>
+                </button>
                 <h1 class="page-title"><?php echo e($pageTitle ?? ''); ?></h1>
             </div>
             <div class="topbar-right">
                 <?php if (!empty($topbarAction)): ?>
                     <?php echo $topbarAction; ?>
                 <?php endif; ?>
-                <a href="<?php echo url(); ?>" class="btn btn-sm btn-secondary topbar-site-btn" title="查看站点"><?php echo admin_icon('home'); ?></a>
             </div>
         </header>
 

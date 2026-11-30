@@ -12,12 +12,17 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
+html, body { height: 100%; }
+
 body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
     background: var(--bg);
     color: var(--text);
     line-height: 1.7;
     font-size: 15px;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
 }
 
 a { color: var(--primary); text-decoration: none; }
@@ -254,7 +259,7 @@ a:hover { color: var(--primary-hover); }
 
 /* 页脚 */
 .site-footer {
-    background: #ffffff; color: #6b7280; margin-top: 40px;
+    background: #ffffff; color: #6b7280; margin-top: auto;
     border-top: 1px solid var(--border);
 }
 .footer-inner { padding: 40px 0; }

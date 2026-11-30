@@ -7,30 +7,174 @@ function wp_exec(cmd, value) {
     document.execCommand(cmd, false, value || null);
 }
 
+// 当前语法模式（rich / markdown / bbcode / yitext）
+var wp_current_mode = 'rich';
+
 // 编辑器切换
 function wp_switch_editor(mode) {
+    wp_current_mode = mode;
     document.querySelectorAll('.editor-tab').forEach(function (t) {
         t.classList.toggle('active', t.dataset.mode === mode);
     });
+
+    // 同步当前内容到目标编辑器
+    if (mode === 'rich') {
+        // 从 source 同步到 rich
+        var src = document.getElementById('source-editor');
+        var rich = document.getElementById('rich-editor');
+        if (src && rich && src.value !== rich.innerHTML) {
+            rich.innerHTML = src.value;
+        }
+    } else {
+        // 从 rich 同步到 source（首次切换到源码模式时）
+        var rich2 = document.getElementById('rich-editor');
+        var src2 = document.getElementById('source-editor');
+        if (rich2 && src2 && src2.value !== rich2.innerHTML) {
+            src2.value = rich2.innerHTML;
+        }
+    }
+
+    // 切换 pane 显示
     document.querySelectorAll('.editor-pane').forEach(function (p) {
-        p.classList.toggle('active', p.dataset.mode === mode);
+        if (mode === 'rich') {
+            p.classList.toggle('active', p.dataset.mode === 'rich');
+        } else {
+            p.classList.toggle('active', p.dataset.mode === 'source');
+        }
     });
+
+    // 更新 content_type
+    var ct = document.getElementById('post-content-type');
+    if (ct) {
+        ct.value = mode === 'rich' ? 'html' : mode;
+    }
+
+    // 刷新预览
+    wp_refresh_preview();
 }
 
-// 富文本 -> markdown 同步（切换时）
-function wp_sync_rich_to_md() {
-    var rich = document.getElementById('rich-editor');
-    var md = document.getElementById('markdown-editor');
-    if (rich && md) {
-        md.value = rich.innerHTML;
+// 预览分屏切换
+function wp_toggle_preview() {
+    var split = document.getElementById('source-split');
+    var btn = document.getElementById('preview-toggle');
+    if (!split) return;
+    var isSplit = split.classList.toggle('split');
+    if (btn) btn.classList.toggle('active', isSplit);
+    if (isSplit) {
+        wp_refresh_preview();
     }
 }
-function wp_sync_md_to_rich() {
-    var rich = document.getElementById('rich-editor');
-    var md = document.getElementById('markdown-editor');
-    if (rich && md) {
-        rich.innerHTML = md.value;
+
+// 刷新实时预览
+function wp_refresh_preview() {
+    var preview = document.getElementById('source-preview');
+    var src = document.getElementById('source-editor');
+    if (!preview || !src) return;
+    var mode = wp_current_mode;
+    var html = '';
+    if (mode === 'markdown') html = wp_preview_markdown(src.value);
+    else if (mode === 'bbcode') html = wp_preview_bbcode(src.value);
+    else if (mode === 'yitext') html = wp_preview_yitext(src.value);
+    preview.innerHTML = html;
+}
+
+// 简单 HTML 转义
+function wp_esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// Markdown 简版预览
+function wp_preview_markdown(text) {
+    var html = wp_esc(text);
+    html = html.replace(/^######\s+(.+)$/gm, '<h6>$1</h6>');
+    html = html.replace(/^#####\s+(.+)$/gm, '<h5>$1</h5>');
+    html = html.replace(/^####\s+(.+)$/gm, '<h4>$1</h4>');
+    html = html.replace(/^###\s+(.+)$/gm, '<h3>$1</h3>');
+    html = html.replace(/^##\s+(.+)$/gm, '<h2>$1</h2>');
+    html = html.replace(/^#\s+(.+)$/gm, '<h1>$1</h1>');
+    html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    html = html.replace(/^[-*+]\s+(.+)$/gm, '<li>$1</li>');
+    html = html.replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>');
+    html = html.replace(/\n\n/g, '<br><br>');
+    return html;
+}
+
+// BBCode 简版预览
+function wp_preview_bbcode(text) {
+    var html = wp_esc(text);
+    html = html.replace(/\[b\]([\s\S]*?)\[\/b\]/g, '<strong>$1</strong>');
+    html = html.replace(/\[i\]([\s\S]*?)\[\/i\]/g, '<em>$1</em>');
+    html = html.replace(/\[u\]([\s\S]*?)\[\/u\]/g, '<u>$1</u>');
+    html = html.replace(/\[s\]([\s\S]*?)\[\/s\]/g, '<del>$1</del>');
+    html = html.replace(/\[color=([^\]]+)\]([\s\S]*?)\[\/color\]/g, '<span style="color:$1">$2</span>');
+    html = html.replace(/\[url=([^\]]+)\]([\s\S]*?)\[\/url\]/g, '<a href="$1">$2</a>');
+    html = html.replace(/\[url\]([\s\S]*?)\[\/url\]/g, '<a href="$1">$1</a>');
+    html = html.replace(/\[img\]([\s\S]*?)\[\/img\]/g, '<img src="$1">');
+    html = html.replace(/\[quote\]([\s\S]*?)\[\/quote\]/g, '<blockquote>$1</blockquote>');
+    html = html.replace(/\[code\]([\s\S]*?)\[\/code\]/g, '<pre><code>$1</code></pre>');
+    html = html.replace(/\n/g, '<br>');
+    return html;
+}
+
+// 易文本简版预览
+function wp_preview_yitext(text) {
+    var lines = text.split('\n');
+    var out = [];
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i];
+        var t = line.trim();
+        if (t === '') { out.push(''); continue; }
+        var m;
+        // 标题
+        var titleMap = { yi:1, er:2, san:3, si:4, wu:5, liu:6, qi:6, ba:6, jiu:6, shi:6 };
+        if ((m = t.match(/^(yi|er|san|si|wu|liu|qi|ba|jiu|shi)\s+(.+)$/))) {
+            var lv = titleMap[m[1]];
+            out.push('<h' + lv + '>' + wp_esc(m[2]) + '</h' + lv + '>');
+            continue;
+        }
+        // 加粗 jc / 斜体 xt / 下划线 xhx / 删除线 scx / 高亮 gl
+        if ((m = t.match(/^jc\s+(.+)$/))) { out.push('<strong>' + wp_esc(m[1]) + '</strong>'); continue; }
+        if ((m = t.match(/^xt\s+(.+)$/))) { out.push('<em>' + wp_esc(m[1]) + '</em>'); continue; }
+        if ((m = t.match(/^xhx\s+(.+)$/))) { out.push('<u>' + wp_esc(m[1]) + '</u>'); continue; }
+        if ((m = t.match(/^scx?\s+(.+)$/))) { out.push('<del>' + wp_esc(m[1]) + '</del>'); continue; }
+        if ((m = t.match(/^gl\s+(.+)$/))) { out.push('<mark>' + wp_esc(m[1]) + '</mark>'); continue; }
+        // 引用 yy
+        if ((m = t.match(/^yy\s+(.+)$/))) { out.push('<blockquote>' + wp_esc(m[1]) + '</blockquote>'); continue; }
+        // 无序列表
+        if ((m = t.match(/^(wxlb|d)\s+(.+)$/))) { out.push('<ul><li>' + wp_esc(m[2]) + '</li></ul>'); continue; }
+        if ((m = t.match(/^yxlb\s+(.+)$/))) { out.push('<ol><li>' + wp_esc(m[1]) + '</li></ol>'); continue; }
+        // 图片 tplj / 视频 splj / 音频 yplj / 附件 fjlj
+        if ((m = t.match(/^(tplj|tclj|zplj)\s+(.+)$/))) {
+            var parts = m[2].split('|');
+            var src = parts.length > 1 ? parts[1] : parts[0];
+            out.push('<img src="' + wp_esc(src) + '">'); continue;
+        }
+        if ((m = t.match(/^splj\s+(.+)$/))) {
+            var p2 = m[1].split('|'); var s2 = p2.length > 1 ? p2[1] : p2[0];
+            out.push('<video controls src="' + wp_esc(s2) + '"></video>'); continue;
+        }
+        if ((m = t.match(/^yplj\s+(.+)$/))) {
+            var p3 = m[1].split('|'); var s3 = p3.length > 1 ? p3[1] : p3[0];
+            out.push('<audio controls src="' + wp_esc(s3) + '"></audio>'); continue;
+        }
+        if ((m = t.match(/^fjlj\s+(.+)$/))) {
+            var p4 = m[1].split('|'); var n4 = p4.length > 1 ? p4[0] : '附件'; var s4 = p4.length > 1 ? p4[1] : p4[0];
+            out.push('<a href="' + wp_esc(s4) + '">📎 ' + wp_esc(n4) + '</a>'); continue;
+        }
+        // 分割线
+        if (t === 'fgx' || t === '---' || t === '===' || t === '···' || t === '～～～') { out.push('<hr>'); continue; }
+        // 提示框 tsk
+        if ((m = t.match(/^tsk(?:\s+(info|success|warn|danger))?\s*(.*)$/))) {
+            var type = m[1] || 'info';
+            out.push('<div class="alert-box alert-' + type + '">' + wp_esc(m[2]) + '</div>'); continue;
+        }
+        // 普通段落
+        out.push('<p>' + wp_esc(t) + '</p>');
     }
+    return out.join('\n');
 }
 
 // 确认删除
@@ -84,19 +228,22 @@ function wp_toggle_add_category() { wp_toggle_card('add-category-card'); }
 function wp_toggle_add_tag() { wp_toggle_card('add-tag-card'); }
 function wp_toggle_add_user() { wp_toggle_card('add-user-card'); }
 
+// 侧边栏折叠
+function wp_toggle_sidebar() {
+    document.body.classList.toggle('sidebar-collapsed');
+}
+
 // ===== 文章编辑页 =====
 // 同步当前编辑器内容到 hidden 字段
 function wp_sync_content() {
     var rich = document.getElementById('rich-editor');
-    var md = document.getElementById('markdown-editor');
+    var src = document.getElementById('source-editor');
     var hidden = document.getElementById('post-content');
     if (!hidden) return;
-    // 判断当前激活的编辑器
-    var activeRich = document.querySelector('.editor-pane[data-mode="rich"].active');
-    if (activeRich && rich) {
+    if (wp_current_mode === 'rich' && rich) {
         hidden.value = rich.innerHTML;
-    } else if (md) {
-        hidden.value = md.value;
+    } else if (src) {
+        hidden.value = src.value;
     }
 }
 
@@ -136,6 +283,7 @@ function wp_save_draft() {
 // 确认发布
 function wp_do_publish() {
     wp_sync_content();
+    wp_sync_cover();
     var status = document.getElementById('post-status');
     if (status) status.value = 'published';
 
@@ -189,6 +337,339 @@ document.addEventListener('change', function (e) {
         }
     }
 });
+
+// 封面图床链接
+function wp_apply_cover_url() {
+    var urlInput = document.getElementById('cover-url-input');
+    var preview = document.getElementById('publish-cover-preview');
+    var nameEl = document.getElementById('cover-file-name');
+    if (!urlInput || !preview) return;
+    var url = urlInput.value.trim();
+    if (!url) { alert('请输入图床链接'); return; }
+    preview.src = url;
+    preview.style.display = '';
+    if (nameEl) nameEl.textContent = '图床链接';
+    // 存储到隐藏字段
+    var coverHidden = document.getElementById('post-cover');
+    if (coverHidden) coverHidden.value = url;
+    // 清空文件选择，避免文件上传覆盖链接
+    var fileInput = document.getElementById('cover-file-input');
+    if (fileInput) fileInput.value = '';
+}
+
+// 封面图预览 + 图床链接优先：发布时若填了链接则用链接
+function wp_sync_cover() {
+    var urlInput = document.getElementById('cover-url-input');
+    var coverHidden = document.getElementById('post-cover');
+    if (urlInput && urlInput.value.trim() && coverHidden) {
+        coverHidden.value = urlInput.value.trim();
+    }
+}
+
+// ===== 标签回车创建 =====
+function wp_bind_tag_create() {
+    var input = document.getElementById('tag-create-input');
+    if (!input) return;
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            var name = input.value.trim();
+            if (!name) return;
+            var token = document.querySelector('input[name="_token"]');
+            var fd = new FormData();
+            fd.append('action', 'create_tag');
+            fd.append('tag_name', name);
+            if (token) fd.append('_token', token.value);
+
+            fetch(window.location.href, {
+                method: 'POST',
+                body: fd,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (r) { return r.json(); }).then(function (res) {
+                if (res.ok) {
+                    wp_add_tag_pill(res.id, res.name);
+                    input.value = '';
+                } else {
+                    alert(res.error || '创建失败');
+                }
+            }).catch(function () { alert('创建失败'); });
+        }
+    });
+}
+
+// 在标签区域添加一个已选中的标签 pill
+function wp_add_tag_pill(id, name) {
+    var box = document.getElementById('publish-tags');
+    var input = document.getElementById('tag-create-input');
+    if (!box) return;
+    var label = document.createElement('label');
+    label.className = 'checkbox tag-pill selected';
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = id;
+    cb.checked = true;
+    label.appendChild(cb);
+    label.appendChild(document.createTextNode(name));
+    box.insertBefore(label, input);
+}
+
+// ===== 大纲侧边栏 =====
+function wp_toggle_outline() {
+    var sidebar = document.getElementById('outline-sidebar');
+    if (!sidebar) return;
+    var hidden = sidebar.style.display === 'none';
+    sidebar.style.display = hidden ? 'flex' : 'none';
+    if (hidden) wp_build_outline();
+}
+
+function wp_build_outline() {
+    var body = document.getElementById('outline-body');
+    if (!body) return;
+    var html = '';
+    var headings = [];
+    if (wp_current_mode === 'rich') {
+        var rich = document.getElementById('rich-editor');
+        if (rich) {
+            rich.querySelectorAll('h1,h2,h3,h4').forEach(function (h) {
+                headings.push({ level: parseInt(h.tagName.substring(1), 10), text: h.textContent.trim() });
+            });
+        }
+    } else {
+        // 源码模式：按当前语法解析标题
+        var md = document.getElementById('source-editor');
+        if (md) {
+            md.value.split('\n').forEach(function (line) {
+                var t = line.trim();
+                var m;
+                if (wp_current_mode === 'yitext') {
+                    var map = { yi:1, er:2, san:3, si:4, wu:5, liu:6 };
+                    if ((m = t.match(/^(yi|er|san|si|wu|liu)\s+(.+)$/))) {
+                        headings.push({ level: map[m[1]], text: m[2].trim() });
+                    }
+                } else if (wp_current_mode === 'bbcode') {
+                    // bbcode 无标题语法，跳过
+                } else {
+                    if ((m = t.match(/^(#{1,6})\s+(.*)/))) {
+                        headings.push({ level: m[1].length, text: m[2].trim() });
+                    }
+                }
+            });
+        }
+    }
+
+    if (headings.length === 0) {
+        html = '<p class="outline-empty">暂无标题</p>';
+    } else {
+        headings.forEach(function (h) {
+            html += '<a href="javascript:;" class="outline-item outline-lv' + h.level + '" onclick="wp_scroll_to_heading(this)" data-text="' + h.text.replace(/"/g, '&quot;') + '">' + h.text + '</a>';
+        });
+    }
+    body.innerHTML = html;
+}
+
+function wp_scroll_to_heading(el) {
+    var text = el.getAttribute('data-text');
+    if (wp_current_mode === 'rich') {
+        var rich = document.getElementById('rich-editor');
+        if (rich) {
+            rich.querySelectorAll('h1,h2,h3,h4').forEach(function (h) {
+                if (h.textContent.trim() === text) {
+                    h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        }
+    } else {
+        var src = document.getElementById('source-editor');
+        if (src) {
+            var lines = src.value.split('\n');
+            for (var i = 0; i < lines.length; i++) {
+                if (lines[i].indexOf(text) !== -1) {
+                    var pos = lines.slice(0, i).join('\n').length;
+                    src.focus();
+                    src.setSelectionRange(pos, pos);
+                    src.blur();
+                    src.focus();
+                    break;
+                }
+            }
+        }
+    }
+}
+
+// 监听正文变化，实时刷新大纲与预览
+document.addEventListener('DOMContentLoaded', function () {
+    wp_bind_tag_create();
+    var rich = document.getElementById('rich-editor');
+    if (rich) {
+        rich.addEventListener('input', function () {
+            var sidebar = document.getElementById('outline-sidebar');
+            if (sidebar && sidebar.style.display !== 'none') {
+                wp_build_outline();
+            }
+        });
+    }
+    var src = document.getElementById('source-editor');
+    if (src) {
+        src.addEventListener('input', function () {
+            var split = document.getElementById('source-split');
+            if (split && split.classList.contains('split')) {
+                wp_refresh_preview();
+            }
+            var sidebar = document.getElementById('outline-sidebar');
+            if (sidebar && sidebar.style.display !== 'none') {
+                wp_build_outline();
+            }
+        });
+    }
+});
+
+// ===== 插入面板（加号） =====
+var wp_insert_type = 'attachment';
+
+function wp_toggle_insert_panel() {
+    var panel = document.getElementById('insert-panel');
+    if (panel) {
+        panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+    }
+}
+
+// 打开插入弹窗
+function wp_open_insert(type) {
+    wp_insert_type = type;
+    var panel = document.getElementById('insert-panel');
+    if (panel) panel.style.display = 'none';
+    var modal = document.getElementById('insert-modal');
+    var title = document.getElementById('insert-modal-title');
+    var body = document.getElementById('insert-modal-body');
+    if (!modal) return;
+
+    var titles = { attachment: '插入附件', video: '插入视频', image: '插入照片', audio: '插入音频', html: '插入 HTML' };
+    if (title) title.textContent = titles[type] || '插入';
+
+    if (type === 'html') {
+        body.innerHTML = '<div class="form-group"><label>HTML 代码</label><textarea id="insert-html-code" rows="6" placeholder="粘贴 HTML 代码..."></textarea></div>';
+    } else {
+        body.innerHTML =
+            '<div class="form-group"><label>图床链接 / 文件地址</label><input type="text" id="insert-url" placeholder="https://..."></div>' +
+            '<div class="form-group"><label>描述（可选）</label><input type="text" id="insert-desc" placeholder="文件名或说明"></div>' +
+            '<div class="form-group"><label>上传文件</label><input type="file" id="insert-file"></div>' +
+            '<p class="hint">上传的文件会先保存到附件库，再插入链接。</p>';
+    }
+    modal.style.display = 'flex';
+}
+
+function wp_close_insert() {
+    var modal = document.getElementById('insert-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+// 确认插入
+function wp_confirm_insert() {
+    var type = wp_insert_type;
+    var mode = wp_current_mode;
+
+    if (type === 'html') {
+        var code = document.getElementById('insert-html-code');
+        if (code) {
+            wp_insert_text(code.value);
+        }
+    } else {
+        var url = document.getElementById('insert-url');
+        var desc = document.getElementById('insert-desc');
+        var file = document.getElementById('insert-file');
+        var u = url ? url.value.trim() : '';
+        var d = desc ? desc.value.trim() : '';
+
+        // 如果有上传文件，先上传
+        if (file && file.files && file.files.length > 0) {
+            wp_upload_and_insert(file.files[0], type, d);
+            wp_close_insert();
+            return;
+        }
+        if (!u) { alert('请填写链接地址或选择文件'); return; }
+
+        var markup = wp_build_insert_markup(type, u, d, mode);
+        wp_insert_text(markup);
+    }
+    wp_close_insert();
+}
+
+// 上传文件并插入
+function wp_upload_and_insert(file, type, desc) {
+    var token = document.querySelector('input[name="_token"]');
+    var fd = new FormData();
+    fd.append('file', file);
+    if (token) fd.append('_token', token.value);
+    // 复用附件上传接口（media 页的处理）
+    fd.append('action', 'upload_ajax');
+    fetch(window.location.href, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+            if (res.ok && res.url) {
+                var markup = wp_build_insert_markup(type, res.url, desc || file.name, wp_current_mode);
+                wp_insert_text(markup);
+            } else {
+                alert(res.error || '上传失败');
+            }
+        })
+        .catch(function () { alert('上传失败'); });
+}
+
+// 根据类型和语法模式生成插入标记
+function wp_build_insert_markup(type, url, desc, mode) {
+    if (mode === 'bbcode') {
+        switch (type) {
+            case 'image': return '[img]' + url + '[/img]';
+            case 'video': return '[url=' + url + ']' + (desc || '视频') + '[/url]';
+            case 'audio': return '[url=' + url + ']' + (desc || '音频') + '[/url]';
+            case 'attachment': return '[url=' + url + ']' + (desc || '附件') + '[/url]';
+        }
+    } else if (mode === 'yitext') {
+        switch (type) {
+            case 'image': return 'tplj ' + (desc || '') + '|' + url;
+            case 'video': return 'splj ' + (desc || '') + '|' + url;
+            case 'audio': return 'yplj ' + (desc || '') + '|' + url;
+            case 'attachment': return 'fjlj ' + (desc || '附件') + '|' + url;
+        }
+    } else if (mode === 'markdown') {
+        switch (type) {
+            case 'image': return '![' + (desc || '图片') + '](' + url + ')';
+            case 'video': return '<video src="' + url + '"></video>';
+            case 'audio': return '<audio src="' + url + '"></audio>';
+            case 'attachment': return '[' + (desc || '附件') + '](' + url + ')';
+        }
+    } else {
+        // 富文本模式
+        switch (type) {
+            case 'image': return '<img src="' + url + '" alt="' + (desc || '') + '">';
+            case 'video': return '<video src="' + url + '" controls></video>';
+            case 'audio': return '<audio src="' + url + '" controls></audio>';
+            case 'attachment': return '<a href="' + url + '">' + (desc || '附件') + '</a>';
+        }
+    }
+    return url;
+}
+
+// 插入文本到当前编辑器
+function wp_insert_text(text) {
+    if (wp_current_mode === 'rich') {
+        var rich = document.getElementById('rich-editor');
+        if (rich) {
+            rich.focus();
+            document.execCommand('insertHTML', false, text);
+        }
+    } else {
+        var src = document.getElementById('source-editor');
+        if (src) {
+            var start = src.selectionStart;
+            var end = src.selectionEnd;
+            src.value = src.value.substring(0, start) + text + src.value.substring(end);
+            src.selectionStart = src.selectionEnd = start + text.length;
+            src.focus();
+            wp_refresh_preview();
+        }
+    }
+}
 
 // 点击弹窗遮罩关闭
 document.addEventListener('click', function (e) {

@@ -56,11 +56,11 @@ ob_start();
             <a href="<?php echo url('admin/index.php?page=posts'); ?>" class="btn btn-sm <?php echo $status === 'all' ? 'btn-primary' : 'btn-secondary'; ?>">全部</a>
             <a href="<?php echo url('admin/index.php?page=posts&status=published'); ?>" class="btn btn-sm <?php echo $status === 'published' ? 'btn-primary' : 'btn-secondary'; ?>">已发布</a>
             <a href="<?php echo url('admin/index.php?page=posts&status=draft'); ?>" class="btn btn-sm <?php echo $status === 'draft' ? 'btn-primary' : 'btn-secondary'; ?>">草稿</a>
-            <form method="get" action="<?php echo url('admin/index.php'); ?>" style="display:flex; gap:8px; margin-left:8px;">
+            <form method="get" action="<?php echo url('admin/index.php'); ?>" style="display:flex; gap:6px; margin-left:8px; align-items:center;">
                 <input type="hidden" name="page" value="posts">
                 <input type="hidden" name="status" value="<?php echo e($status); ?>">
-                <input type="text" name="search" value="<?php echo e($search); ?>" placeholder="搜索标题或内容..." style="max-width:220px;">
-                <button type="submit" class="btn btn-sm btn-secondary">搜索</button>
+                <input type="text" name="search" value="<?php echo e($search); ?>" placeholder="搜索标题或内容..." class="search-input-sm">
+                <button type="submit" class="btn btn-sm btn-secondary search-btn-sm">搜索</button>
             </form>
         </div>
     </div>

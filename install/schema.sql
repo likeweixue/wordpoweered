@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS `posts` (
   `title` VARCHAR(255) NOT NULL,
   `slug` VARCHAR(255) NOT NULL,
   `content` LONGTEXT NOT NULL,
+  `content_type` VARCHAR(20) NOT NULL DEFAULT 'html',
   `excerpt` TEXT NULL,
   `status` ENUM('published','draft') NOT NULL DEFAULT 'draft',
   `comment_status` ENUM('open','closed') NOT NULL DEFAULT 'open',

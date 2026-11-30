@@ -88,12 +88,13 @@ class Post
     public static function create(array $data): int
     {
         return Database::insert(
-            'INSERT INTO posts (title, slug, content, excerpt, status, category_id, author_id, cover, comment_status, views, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NOW(), NOW())',
+            'INSERT INTO posts (title, slug, content, content_type, excerpt, status, category_id, author_id, cover, comment_status, views, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NOW(), NOW())',
             [
                 $data['title'],
                 $data['slug'],
                 $data['content'],
+                $data['content_type'] ?? 'html',
                 $data['excerpt'] ?? '',
                 $data['status'] ?? 'draft',
                 $data['category_id'] ?: null,

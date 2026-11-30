@@ -63,26 +63,20 @@ function is_image(string $path): bool
     return (bool)preg_match('/\.(jpg|jpeg|png|gif|webp|svg|bmp|ico)$/i', $path);
 }
 
+// 顶栏上传按钮（label 触发隐藏的文件选择，选择后自动提交）
+$topbarAction = '<form method="post" action="" enctype="multipart/form-data" id="media-upload-form" style="display:inline;">
+        ' . csrf_field() . '
+        <input type="file" name="file" id="media-file-input" required style="display:none;" onchange="document.getElementById(\'media-upload-form\').submit();">
+        <label for="media-file-input" class="btn btn-sm btn-primary" style="cursor:pointer;">上传文件</label>
+    </form>';
+
 ob_start();
 ?>
 <div class="card">
     <div class="card-header">
-        <span class="card-title">上传文件</span>
+        <span class="card-title">媒体库（<?php echo $total; ?>）</span>
+        <span class="hint">点击右上角「上传文件」即可上传，支持图片、文档、压缩包、音视频，单文件最大 50MB。</span>
     </div>
-    <form method="post" action="" enctype="multipart/form-data">
-        <?php echo csrf_field(); ?>
-        <div style="display:flex; gap:12px; align-items:flex-end;">
-            <div class="form-group" style="flex:1; margin-bottom:0;">
-                <input type="file" name="file" required>
-            </div>
-            <button type="submit" class="btn btn-primary">上传</button>
-        </div>
-        <div class="hint">支持图片、文档、压缩包、音视频，单文件最大 50MB。</div>
-    </form>
-</div>
-
-<div class="card">
-    <div class="card-header"><span class="card-title">媒体库（<?php echo $total; ?>）</span></div>
     <?php if ($attachments): ?>
     <div class="media-grid">
         <?php foreach ($attachments as $att): ?>

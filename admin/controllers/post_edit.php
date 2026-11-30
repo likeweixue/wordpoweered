@@ -34,9 +34,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('admin/index.php?page=posts');
     }
 
+    // AJAX：创建标签（回车创建）
+    if (($_POST['action'] ?? '') === 'create_tag') {
+        header('Content-Type: application/json');
+        $tagName = trim($_POST['tag_name'] ?? '');
+        if ($tagName === '') {
+            echo json_encode(['ok' => false, 'error' => '标签名不能为空']);
+            exit;
+        }
+        $slug = preg_replace('/[^a-zA-Z0-9\x{4e00}-\x{9fa5}-]+/u', '-', $tagName);
+        $slug = trim($slug, '-') ?: 'tag-' . time();
+        $newId = Tag::create(['name' => $tagName, 'slug' => $slug]);
+        echo json_encode(['ok' => true, 'id' => $newId, 'name' => $tagName]);
+        exit;
+    }
+
+    // AJAX：上传附件（插入面板用）
+    if (($_POST['action'] ?? '') === 'upload_ajax') {
+        header('Content-Type: application/json');
+        if (empty($_FILES['file'])) {
+            echo json_encode(['ok' => false, 'error' => '未选择文件']);
+            exit;
+        }
+        $up = Upload::file($_FILES['file']);
+        if ($up['success']) {
+            \App\Models\Attachment::create([
+                'filename' => $_FILES['file']['name'],
+                'path' => $up['path'],
+                'mime' => $_FILES['file']['type'] ?? '',
+                'size' => $_FILES['file']['size'] ?? 0,
+                'user_id' => Auth::id(),
+            ]);
+            echo json_encode(['ok' => true, 'url' => url($up['path']), 'path' => $up['path']]);
+        } else {
+            echo json_encode(['ok' => false, 'error' => $up['error']]);
+        }
+        exit;
+    }
+
     $title = trim($_POST['title'] ?? '');
     $slug = trim($_POST['slug'] ?? '');
     $content = $_POST['content'] ?? '';
+    $contentType = $_POST['content_type'] ?? 'html';
     $excerpt = trim($_POST['excerpt'] ?? '');
     $status = $_POST['status'] ?? 'draft';
     $categoryId = (int)($_POST['category_id'] ?? 0);
@@ -73,6 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'title' => $title,
         'slug' => $slug,
         'content' => $content,
+        'content_type' => $contentType,
         'excerpt' => $excerpt,
         'status' => $status,
         'category_id' => $categoryId > 0 ? $categoryId : null,
@@ -97,12 +137,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ob_start();
 $isNew = $post === null;
 ?>
-<div class="post-editor-full">
+<div class="post-editor-layout">
     <form method="post" action="" enctype="multipart/form-data" id="post-form">
         <?php echo csrf_field(); ?>
         <input type="hidden" name="id" value="<?php echo $id; ?>">
         <input type="hidden" name="status" id="post-status" value="<?php echo e($post['status'] ?? 'draft'); ?>">
         <input type="hidden" name="content" id="post-content">
+        <input type="hidden" name="content_type" id="post-content-type" value="<?php echo e($post['content_type'] ?? 'html'); ?>">
         <input type="hidden" name="slug" id="post-slug" value="<?php echo e($post['slug'] ?? ''); ?>">
         <input type="hidden" name="excerpt" id="post-excerpt" value="<?php echo e($post['excerpt'] ?? ''); ?>">
         <input type="hidden" name="category_id" id="post-category" value="<?php echo e($post['category_id'] ?? 0); ?>">
@@ -115,46 +156,109 @@ $isNew = $post === null;
             <?php endforeach; ?>
         </div>
 
-        <!-- 标题 -->
-        <div class="editor-title-wrap">
-            <input type="text" name="title" id="post-title-input" class="editor-title-input"
-                   value="<?php echo e($post['title'] ?? ''); ?>"
-                   placeholder="输入文章标题..." required autofocus>
-        </div>
-
-        <!-- 正文编辑器 -->
+        <!-- 正文编辑器（标题 + 工具栏 + 正文，紧贴） -->
         <div class="editor-body-wrap">
-            <div class="editor-tabs">
+            <div class="toolbar">
+                <button type="button" class="insert-toggle" onclick="wp_toggle_insert_panel()" title="插入">
+                    <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5z"/></svg>
+                </button>
+                <span class="toolbar-divider"></span>
+                <button type="button" onclick="wp_exec('bold')" title="加粗"><strong>B</strong></button>
+                <button type="button" onclick="wp_exec('italic')" title="斜体"><em>I</em></button>
+                <button type="button" onclick="wp_exec('underline')" title="下划线"><u>U</u></button>
+                <button type="button" onclick="wp_exec('strikeThrough')" title="删除线"><s>S</s></button>
+                <button type="button" onclick="wp_exec('insertUnorderedList')" title="无序列表">• 列表</button>
+                <button type="button" onclick="wp_exec('insertOrderedList')" title="有序列表">1. 列表</button>
+                <button type="button" onclick="wp_exec('formatBlock','<blockquote>')" title="引用">引用</button>
+                <button type="button" onclick="wp_exec('formatBlock','<h2>')" title="标题">H2</button>
+                <button type="button" onclick="wp_exec('formatBlock','<h3>')" title="小标题">H3</button>
+                <button type="button" onclick="var u=prompt('链接地址:'); if(u) wp_exec('createLink', u)" title="链接">链接</button>
+                <button type="button" onclick="var u=prompt('图片地址:'); if(u) wp_exec('insertImage', u)" title="图片">图片</button>
+                <button type="button" onclick="wp_exec('insertHorizontalRule')" title="分隔线">—</button>
+                <button type="button" onclick="wp_exec('removeFormat')" title="清除格式">清除格式</button>
+                <button type="button" onclick="wp_exec('undo')" title="撤销">撤销</button>
+                <button type="button" onclick="wp_exec('redo')" title="重做">重做</button>
+
+                <span class="toolbar-spacer"></span>
+
+                <button type="button" class="preview-toggle" id="preview-toggle" onclick="wp_toggle_preview()" title="实时预览">
+                    <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 4C6 4 1.5 8 1.5 12S6 20 12 20s10.5-4 10.5-8S18 4 12 4zm0 13a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+                </button>
                 <button type="button" class="editor-tab active" data-mode="rich" onclick="wp_switch_editor('rich')">富文本</button>
                 <button type="button" class="editor-tab" data-mode="markdown" onclick="wp_switch_editor('markdown')">Markdown</button>
+                <button type="button" class="editor-tab" data-mode="bbcode" onclick="wp_switch_editor('bbcode')">BBCode</button>
+                <button type="button" class="editor-tab" data-mode="yitext" onclick="wp_switch_editor('yitext')">易文本</button>
+                <button type="button" class="outline-toggle" onclick="wp_toggle_outline()" title="侧边栏大纲">
+                    <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 5h13v2H3V5zm0 6h13v2H3v-2zm0 6h8v2H3v-2zm15 0h3v2h-3v-2zm0-6h3v2h-3v-2zm0-6h3v2h-3V5z"/></svg>
+                </button>
             </div>
 
+            <!-- 插入面板（二级工具栏） -->
+            <div class="insert-panel" id="insert-panel" style="display:none;">
+                <button type="button" class="insert-item" onclick="wp_open_insert('attachment')">
+                    <span class="insert-icon">📎</span><span>附件</span>
+                </button>
+                <button type="button" class="insert-item" onclick="wp_open_insert('video')">
+                    <span class="insert-icon">🎬</span><span>视频</span>
+                </button>
+                <button type="button" class="insert-item" onclick="wp_open_insert('image')">
+                    <span class="insert-icon">🖼</span><span>照片</span>
+                </button>
+                <button type="button" class="insert-item" onclick="wp_open_insert('audio')">
+                    <span class="insert-icon">🎵</span><span>音频</span>
+                </button>
+                <button type="button" class="insert-item" onclick="wp_open_insert('html')">
+                    <span class="insert-icon">&lt;/&gt;</span><span>HTML</span>
+                </button>
+            </div>
+
+            <!-- 标题 -->
+            <div class="editor-title-wrap">
+                <input type="text" name="title" id="post-title-input" class="editor-title-input"
+                       value="<?php echo e($post['title'] ?? ''); ?>"
+                       placeholder="输入文章标题..." required autofocus>
+            </div>
+
+            <!-- 富文本模式 -->
             <div class="editor-pane active" data-mode="rich">
-                <div class="toolbar">
-                    <button type="button" onclick="wp_exec('bold')" title="加粗"><strong>B</strong></button>
-                    <button type="button" onclick="wp_exec('italic')" title="斜体"><em>I</em></button>
-                    <button type="button" onclick="wp_exec('underline')" title="下划线"><u>U</u></button>
-                    <button type="button" onclick="wp_exec('strikeThrough')" title="删除线"><s>S</s></button>
-                    <button type="button" onclick="wp_exec('insertUnorderedList')" title="无序列表">• 列表</button>
-                    <button type="button" onclick="wp_exec('insertOrderedList')" title="有序列表">1. 列表</button>
-                    <button type="button" onclick="wp_exec('formatBlock','<blockquote>')" title="引用">引用</button>
-                    <button type="button" onclick="wp_exec('formatBlock','<h2>')" title="标题">H2</button>
-                    <button type="button" onclick="wp_exec('formatBlock','<h3>')" title="小标题">H3</button>
-                    <button type="button" onclick="var u=prompt('链接地址:'); if(u) wp_exec('createLink', u)" title="链接">链接</button>
-                    <button type="button" onclick="var u=prompt('图片地址:'); if(u) wp_exec('insertImage', u)" title="图片">图片</button>
-                    <button type="button" onclick="wp_exec('insertHorizontalRule')" title="分隔线">—</button>
-                    <button type="button" onclick="wp_exec('removeFormat')" title="清除格式">清除格式</button>
-                    <button type="button" onclick="wp_exec('undo')" title="撤销">撤销</button>
-                    <button type="button" onclick="wp_exec('redo')" title="重做">重做</button>
-                </div>
                 <div id="rich-editor" class="rich-editor" contenteditable="true" data-placeholder="开始写作..."><?php echo $post['content'] ?? ''; ?></div>
             </div>
 
-            <div class="editor-pane" data-mode="markdown">
-                <textarea id="markdown-editor" class="markdown-editor" placeholder="开始写作..."><?php echo e($post['content'] ?? ''); ?></textarea>
+            <!-- 源码模式（markdown / bbcode / yitext 共用） -->
+            <div class="editor-pane" data-mode="source">
+                <div class="source-split" id="source-split">
+                    <textarea id="source-editor" class="source-editor" placeholder="开始写作..."><?php echo e($post['content'] ?? ''); ?></textarea>
+                    <div class="source-preview" id="source-preview"></div>
+                </div>
             </div>
         </div>
     </form>
+
+    <!-- 插入弹窗 -->
+    <div class="modal-overlay" id="insert-modal" style="display:none;">
+        <div class="modal" style="width:440px;">
+            <div class="modal-header">
+                <span class="card-title" id="insert-modal-title">插入</span>
+                <button type="button" class="modal-close" onclick="wp_close_insert()">×</button>
+            </div>
+            <div class="modal-body" id="insert-modal-body"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="wp_close_insert()">取消</button>
+                <button type="button" class="btn btn-primary" onclick="wp_confirm_insert()">插入</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 大纲侧边栏 -->
+    <aside class="outline-sidebar" id="outline-sidebar" style="display:none;">
+        <div class="outline-head">
+            <span>大纲</span>
+            <button type="button" class="modal-close" onclick="wp_toggle_outline()">×</button>
+        </div>
+        <div class="outline-body" id="outline-body">
+            <p class="outline-empty">暂无标题</p>
+        </div>
+    </aside>
 </div>
 
 <!-- 发布设置弹窗 -->
@@ -175,18 +279,17 @@ $isNew = $post === null;
                 </select>
             </div>
             <div class="form-group">
-                <label>标签</label>
-                <div class="tag-select" id="publish-tags">
+                <label>标签（输入后回车创建）</label>
+                <div class="tag-input-box" id="publish-tags">
                     <?php if ($allTags): ?>
                         <?php foreach ($allTags as $t): ?>
-                            <label class="checkbox tag-pill">
+                            <label class="checkbox tag-pill <?php echo in_array($t['id'], $selectedTags) ? 'selected' : ''; ?>">
                                 <input type="checkbox" value="<?php echo $t['id']; ?>" <?php echo in_array($t['id'], $selectedTags) ? 'checked' : ''; ?>>
                                 <?php echo e($t['name']); ?>
                             </label>
                         <?php endforeach; ?>
-                    <?php else: ?>
-                        <span style="color:#999;">暂无标签，可先去「标签」添加</span>
                     <?php endif; ?>
+                    <input type="text" class="tag-create-input" id="tag-create-input" placeholder="输入新标签，回车创建">
                 </div>
             </div>
             <div class="form-group">
@@ -195,8 +298,12 @@ $isNew = $post === null;
             </div>
             <div class="form-group">
                 <label>封面图</label>
-                <label for="cover-file-input" class="btn btn-sm btn-secondary" style="cursor:pointer;">选择封面图片</label>
-                <span class="hint" id="cover-file-name" style="margin-left:8px;"></span>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <label for="cover-file-input" class="btn btn-sm btn-secondary" style="cursor:pointer;">上传图片</label>
+                    <input type="text" id="cover-url-input" placeholder="或粘贴图床链接 (https://...)" style="flex:1; min-width:180px;">
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="wp_apply_cover_url()">使用链接</button>
+                </div>
+                <span class="hint" id="cover-file-name" style="margin-left:0;"></span>
                 <?php if (!empty($post['cover'])): ?>
                     <div class="hint" style="margin-top:8px;">
                         <img src="<?php echo url($post['cover']); ?>" id="publish-cover-preview" style="max-width:160px; border-radius:6px; border:1px solid #e5e5e5;">
@@ -222,7 +329,7 @@ $isNew = $post === null;
 <?php
 $content = ob_get_clean();
 
-// 顶栏按钮：保存草稿 + 发布（编辑页铺满，不放 card 内）
+// 顶栏按钮：保存草稿 + 发布
 $topbarAction = '<a href="' . url('admin/index.php?page=posts') . '" class="btn btn-sm btn-secondary">返回</a>'
     . '<button type="button" class="btn btn-sm btn-secondary" onclick="wp_save_draft()">保存草稿</button>'
     . '<button type="button" class="btn btn-sm btn-primary" onclick="wp_open_publish()">发布</button>';

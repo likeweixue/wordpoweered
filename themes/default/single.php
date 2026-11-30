@@ -33,7 +33,7 @@ use App\Core\Markdown;
                 <?php endif; ?>
 
                 <div class="single-content">
-                    <?php echo Markdown::parse($post['content']); ?>
+                    <?php echo render_content($post['content'], $post['content_type'] ?? 'html'); ?>
                 </div>
             </article>
 

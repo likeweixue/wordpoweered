@@ -195,3 +195,16 @@ if (!function_exists('setting')) {
         return $cache[$key] ?? $default;
     }
 }
+
+if (!function_exists('render_content')) {
+    /** 根据内容类型渲染正文 */
+    function render_content(string $content, string $type = 'html'): string
+    {
+        return match ($type) {
+            'markdown' => \App\Core\Markdown::parse($content),
+            'bbcode'   => \App\Core\Bbcode::parse($content),
+            'yitext'   => \App\Core\YiText::parse($content),
+            default    => $content, // html 直接输出
+        };
+    }
+}
