@@ -59,9 +59,5 @@ if (isset($category)) {
                 </div>
             <?php endif; ?>
         </div>
-
-        <aside class="sidebar">
-            <?php include __DIR__ . '/parts/sidebar.php'; ?>
-        </aside>
     </div>
 </main>

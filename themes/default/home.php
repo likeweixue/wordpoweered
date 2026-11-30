@@ -3,8 +3,10 @@
  * 首页模板
  * 顶部菜单栏 → 轮播图 → 文章列表
  */
+$themeSlug = setting('theme', 'default');
+$carouselShow = setting('theme_' . $themeSlug . '_carousel', '1') === '1';
 ?>
-<?php if ($slides): ?>
+<?php if ($slides && $carouselShow): ?>
 <div class="carousel" id="carousel">
     <?php foreach ($slides as $i => $slide): ?>
         <div class="slide <?php echo $i === 0 ? 'active' : ''; ?>" style="background-image:url('<?php echo url($slide['cover']); ?>');">
@@ -79,8 +81,5 @@
             <?php endif; ?>
         </div>
 
-        <aside class="sidebar">
-            <?php include __DIR__ . '/parts/sidebar.php'; ?>
-        </aside>
     </div>
 </main>

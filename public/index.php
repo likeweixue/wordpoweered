@@ -72,9 +72,25 @@ if ($path === '/' || $path === '/index.php') {
     $total = $result['total'];
     $totalPages = max(1, (int)ceil($total / $perPage));
 
-    // 轮播图：取有封面的最新 3 篇文章
-    $slides = array_values(array_filter($posts, fn($p) => !empty($p['cover'])));
-    $slides = array_slice($slides, 0, 3);
+    // 轮播图：优先使用主题自定义轮播图，否则取有封面的最新 3 篇文章
+    $themeSlug = setting('theme', 'default');
+    $customSlides = json_decode(setting('theme_' . $themeSlug . '_carousel_images', '[]'), true) ?: [];
+    if ($customSlides) {
+        $slides = [];
+        foreach ($customSlides as $cs) {
+            $slides[] = [
+                'cover' => $cs['url'] ?? '',
+                'title' => $cs['title'] ?? '',
+                'slug' => $cs['link'] ?? '',
+                'category_name' => '',
+                'content' => '',
+            ];
+        }
+        $slides = array_values(array_filter($slides, fn($s) => !empty($s['cover'])));
+    } else {
+        $slides = array_values(array_filter($posts, fn($p) => !empty($p['cover'])));
+        $slides = array_slice($slides, 0, 3);
+    }
 
     render_template('header', ['pageTitle' => $siteName]);
     render_template('home', compact('posts', 'slides', 'pageNum', 'totalPages'));

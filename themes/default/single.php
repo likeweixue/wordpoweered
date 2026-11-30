@@ -3,6 +3,23 @@
  * 文章详情模板
  */
 use App\Core\Markdown;
+
+// 渲染正文，用于生成目录
+$renderedContent = render_content($post['content'], $post['content_type'] ?? 'html');
+
+// 从正文提取标题生成目录
+$toc = [];
+if (preg_match_all('/<h([1-4])[^>]*>(.*?)<\/h\1>/is', $renderedContent, $matches, PREG_SET_ORDER)) {
+    $index = 0;
+    foreach ($matches as $m) {
+        $text = trim(strip_tags($m[2]));
+        if ($text === '') continue;
+        $id = 'section-' . $index;
+        $renderedContent = preg_replace('/<h' . $m[1] . '[^>]*>/', '<h' . $m[1] . ' id="' . $id . '">', $renderedContent, 1);
+        $toc[] = ['level' => (int)$m[1], 'text' => $text, 'id' => $id];
+        $index++;
+    }
+}
 ?>
 <main class="container">
     <div class="post-grid">
@@ -33,7 +50,7 @@ use App\Core\Markdown;
                 <?php endif; ?>
 
                 <div class="single-content">
-                    <?php echo render_content($post['content'], $post['content_type'] ?? 'html'); ?>
+                    <?php echo $renderedContent; ?>
                 </div>
             </article>
 
@@ -84,8 +101,19 @@ use App\Core\Markdown;
             <?php endif; ?>
         </div>
 
-        <aside class="sidebar">
-            <?php include __DIR__ . '/parts/sidebar.php'; ?>
+        <aside class="sidebar toc-sidebar">
+            <?php if ($toc): ?>
+                <div class="widget">
+                    <h3 class="widget-title">文章目录</h3>
+                    <ul class="widget-list toc-list">
+                        <?php foreach ($toc as $item): ?>
+                            <li class="toc-lv<?php echo $item['level']; ?>">
+                                <a href="#<?php echo $item['id']; ?>"><?php echo e($item['text']); ?></a>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
         </aside>
     </div>
 </main>

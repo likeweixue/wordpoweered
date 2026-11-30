@@ -169,11 +169,12 @@ $isNew = $post === null;
                 <button type="button" onclick="wp_exec('strikeThrough')" title="删除线"><s>S</s></button>
                 <button type="button" onclick="wp_exec('insertUnorderedList')" title="无序列表">• 列表</button>
                 <button type="button" onclick="wp_exec('insertOrderedList')" title="有序列表">1. 列表</button>
+                <button type="button" onclick="wp_open_code_panel()" title="代码块">&lt;/&gt;</button>
+                <button type="button" onclick="wp_insert_collapse()" title="折叠">折叠</button>
                 <button type="button" onclick="wp_exec('formatBlock','<blockquote>')" title="引用">引用</button>
-                <button type="button" onclick="wp_exec('formatBlock','<h2>')" title="标题">H2</button>
-                <button type="button" onclick="wp_exec('formatBlock','<h3>')" title="小标题">H3</button>
-                <button type="button" onclick="var u=prompt('链接地址:'); if(u) wp_exec('createLink', u)" title="链接">链接</button>
-                <button type="button" onclick="var u=prompt('图片地址:'); if(u) wp_exec('insertImage', u)" title="图片">图片</button>
+                <button type="button" class="heading-toggle" onclick="wp_toggle_heading_panel()" title="标题">标题</button>
+                <button type="button" onclick="wp_open_link_panel()" title="链接">链接</button>
+                <button type="button" onclick="wp_open_image_panel()" title="图片">图片</button>
                 <button type="button" onclick="wp_exec('insertHorizontalRule')" title="分隔线">—</button>
                 <button type="button" onclick="wp_exec('removeFormat')" title="清除格式">清除格式</button>
                 <button type="button" onclick="wp_exec('undo')" title="撤销">撤销</button>
@@ -193,22 +194,29 @@ $isNew = $post === null;
                 </button>
             </div>
 
+            <!-- 标题面板（H1-H10） -->
+            <div class="heading-panel" id="heading-panel" style="display:none;">
+                <?php for ($hi = 1; $hi <= 10; $hi++): ?>
+                    <button type="button" class="heading-item h<?php echo $hi; ?>" onclick="wp_set_heading(<?php echo $hi; ?>)">H<?php echo $hi; ?></button>
+                <?php endfor; ?>
+            </div>
+
             <!-- 插入面板（二级工具栏） -->
             <div class="insert-panel" id="insert-panel" style="display:none;">
                 <button type="button" class="insert-item" onclick="wp_open_insert('attachment')">
-                    <span class="insert-icon">📎</span><span>附件</span>
+                    <span class="insert-icon"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M16.5 6v11.5c0 2.2-1.8 4-4 4s-4-1.8-4-4V5a2.5 2.5 0 0 1 5 0v10.5c0 .8-.7 1.5-1.5 1.5s-1.5-.7-1.5-1.5V6H9v9.5a3.5 3.5 0 0 0 7 0V5a5 5 0 0 0-10 0v12.5a6.5 6.5 0 0 0 13 0V6h-2.5z"/></svg></span><span>附件</span>
                 </button>
                 <button type="button" class="insert-item" onclick="wp_open_insert('video')">
-                    <span class="insert-icon">🎬</span><span>视频</span>
+                    <span class="insert-icon"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg></span><span>视频</span>
                 </button>
                 <button type="button" class="insert-item" onclick="wp_open_insert('image')">
-                    <span class="insert-icon">🖼</span><span>照片</span>
+                    <span class="insert-icon"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/></svg></span><span>照片</span>
                 </button>
                 <button type="button" class="insert-item" onclick="wp_open_insert('audio')">
-                    <span class="insert-icon">🎵</span><span>音频</span>
+                    <span class="insert-icon"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></span><span>音频</span>
                 </button>
                 <button type="button" class="insert-item" onclick="wp_open_insert('html')">
-                    <span class="insert-icon">&lt;/&gt;</span><span>HTML</span>
+                    <span class="insert-icon"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M9.4 6L3 12l6.4 6 1.4-1.4L5.8 12l5-5L9.4 6zm5.2 0l-1.4 1.4 5 5-5 5L14.6 18 21 12l-6.4-6z"/></svg></span><span>HTML</span>
                 </button>
             </div>
 
@@ -245,6 +253,54 @@ $isNew = $post === null;
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" onclick="wp_close_insert()">取消</button>
                 <button type="button" class="btn btn-primary" onclick="wp_confirm_insert()">插入</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 链接/图片地址内置面板 -->
+    <div class="modal-overlay" id="url-panel" style="display:none;">
+        <div class="modal" style="width:440px;">
+            <div class="modal-header">
+                <span class="card-title" id="url-panel-title">插入链接</span>
+                <button type="button" class="modal-close" onclick="wp_close_url_panel()">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label id="url-panel-label">链接地址</label>
+                    <input type="text" id="url-panel-input" placeholder="https://..." onkeydown="if(event.key==='Enter'){event.preventDefault();wp_confirm_url_panel();}">
+                </div>
+                <div class="form-group" id="url-panel-text-group" style="display:none;">
+                    <label>显示文字（可选）</label>
+                    <input type="text" id="url-panel-text" placeholder="链接文字">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="wp_close_url_panel()">取消</button>
+                <button type="button" class="btn btn-primary" onclick="wp_confirm_url_panel()">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 代码块面板 -->
+    <div class="modal-overlay" id="code-panel" style="display:none;">
+        <div class="modal" style="width:520px;">
+            <div class="modal-header">
+                <span class="card-title">插入代码块</span>
+                <button type="button" class="modal-close" onclick="wp_close_code_panel()">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>语言（可选）</label>
+                    <input type="text" id="code-lang-input" placeholder="例如：php / js / python">
+                </div>
+                <div class="form-group">
+                    <label>代码内容</label>
+                    <textarea id="code-content-input" rows="8" placeholder="粘贴代码..." style="font-family:monospace;"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="wp_close_code_panel()">取消</button>
+                <button type="button" class="btn btn-primary" onclick="wp_confirm_code_panel()">插入</button>
             </div>
         </div>
     </div>

@@ -1,4 +1,33 @@
 /* Wordpowered 默认主题脚本 */
+
+// 搜索框展开
+function toggleSearch() {
+    var box = document.getElementById('search-box');
+    if (box) {
+        box.classList.toggle('open');
+        if (box.classList.contains('open')) {
+            var input = box.querySelector('input');
+            if (input) input.focus();
+        }
+    }
+}
+
+// 暗色/明亮切换
+function toggleDarkMode() {
+    var isDark = document.body.classList.toggle('dark-mode');
+    try {
+        localStorage.setItem('wp-dark-mode', isDark ? '1' : '0');
+    } catch (e) {}
+}
+// 恢复暗色偏好
+(function () {
+    try {
+        if (localStorage.getItem('wp-dark-mode') === '1') {
+            document.body.classList.add('dark-mode');
+        }
+    } catch (e) {}
+})();
+
 (function () {
     var carousel = document.getElementById('carousel');
     if (!carousel) return;
