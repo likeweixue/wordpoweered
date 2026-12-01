@@ -49,6 +49,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    // AJAX：自动保存草稿
+    if (($_POST['action'] ?? '') === 'autosave') {
+        header('Content-Type: application/json');
+        $title = trim($_POST['title'] ?? '');
+        $content = $_POST['content'] ?? '';
+        if ($title === '') {
+            echo json_encode(['ok' => false, 'error' => '标题为空，跳过自动保存']);
+            exit;
+        }
+        $autosaveId = (int)($_POST['id'] ?? 0);
+        $data = [
+            'title' => $title,
+            'content' => $content,
+            'content_type' => $_POST['content_type'] ?? 'html',
+            'status' => 'draft',
+        ];
+        if ($autosaveId > 0) {
+            Post::update($autosaveId, $data);
+            $savedId = $autosaveId;
+        } else {
+            // 新文章：生成 slug 并创建
+            $maxId = (int)(\App\Core\Database::fetch('SELECT MAX(id) AS m FROM posts')['m'] ?? 0);
+            $data['slug'] = 'draft-' . ($maxId + 1) . '-' . time();
+            $data['author_id'] = Auth::id();
+            $savedId = Post::create($data);
+        }
+        echo json_encode(['ok' => true, 'id' => $savedId, 'time' => date('H:i:s')]);
+        exit;
+    }
+
     // AJAX：上传附件（插入面板用）
     if (($_POST['action'] ?? '') === 'upload_ajax') {
         header('Content-Type: application/json');
@@ -87,18 +117,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('admin/index.php?page=post_edit' . ($id ? '&id=' . $id : ''));
     }
 
-    // 自动生成 slug
+    // 生成 slug（按设置的链接后缀风格）
+    $urlStyle = setting('post_url_style', 'slug');
     if ($slug === '') {
-        $slug = preg_replace('/[^a-zA-Z0-9\x{4e00}-\x{9fa5}-]+/u', '-', $title);
-        $slug = trim($slug, '-');
-        $slug = $slug ?: 'post-' . time();
+        if ($urlStyle === 'id' && !$post) {
+            // 顺序数字：新文章用下一个 ID（近似：当前最大 ID + 1）
+            $maxId = (int)(\App\Core\Database::fetch('SELECT MAX(id) AS m FROM posts')['m'] ?? 0);
+            $slug = (string)($maxId + 1);
+        } elseif ($urlStyle === 'timestamp' && !$post) {
+            $slug = (string)time();
+        } else {
+            $slug = preg_replace('/[^a-zA-Z0-9\x{4e00}-\x{9fa5}-]+/u', '-', $title);
+            $slug = trim($slug, '-');
+            $slug = $slug ?: 'post-' . time();
+        }
     } else {
         $slug = preg_replace('/[^a-zA-Z0-9\x{4e00}-\x{9fa5}-]+/u', '-', $slug);
         $slug = trim($slug, '-');
     }
 
-    // 处理封面上传
-    $cover = $post['cover'] ?? '';
+    // 处理封面（图床链接优先，其次文件上传）
+    $cover = trim($_POST['cover'] ?? '');
+    if ($cover === '') {
+        $cover = $post['cover'] ?? '';
+    }
     if (!empty($_FILES['cover']) && $_FILES['cover']['error'] === UPLOAD_ERR_OK) {
         $up = Upload::file($_FILES['cover'], 'covers');
         if ($up['success']) {

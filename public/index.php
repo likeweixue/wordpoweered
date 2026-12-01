@@ -81,9 +81,11 @@ if ($path === '/' || $path === '/index.php') {
             $slides[] = [
                 'cover' => $cs['url'] ?? '',
                 'title' => $cs['title'] ?? '',
+                'subtitle' => $cs['subtitle'] ?? '',
                 'slug' => $cs['link'] ?? '',
                 'category_name' => '',
                 'content' => '',
+                'is_custom' => true,
             ];
         }
         $slides = array_values(array_filter($slides, fn($s) => !empty($s['cover'])));
@@ -92,8 +94,32 @@ if ($path === '/' || $path === '/index.php') {
         $slides = array_slice($slides, 0, 3);
     }
 
+    // 轮播图全局设置
+    $carouselHeight = setting('theme_' . $themeSlug . '_carousel_height', '400');
+    $carouselFit = setting('theme_' . $themeSlug . '_carousel_fit', 'cover');
+    $carouselTextAlign = setting('theme_' . $themeSlug . '_carousel_align', 'center');
+    $carouselTextColor = setting('theme_' . $themeSlug . '_carousel_text_color', '#ffffff');
+    $carouselTitleSize = setting('theme_' . $themeSlug . '_carousel_title_size', '32');
+    $carouselSubtitleSize = setting('theme_' . $themeSlug . '_carousel_subtitle_size', '18');
+    $carouselTitle = setting('theme_' . $themeSlug . '_carousel_title', '');
+    $carouselSubtitle = setting('theme_' . $themeSlug . '_carousel_subtitle', '');
+
+    // 若自定义轮播图未单独设置标题，则套用全局标题
+    if ($customSlides) {
+        foreach ($slides as $i => $s) {
+            if ($s['is_custom'] ?? false) {
+                if (empty($s['title']) && $carouselTitle !== '') {
+                    $slides[$i]['title'] = $carouselTitle;
+                }
+                if (empty($s['subtitle']) && $carouselSubtitle !== '') {
+                    $slides[$i]['subtitle'] = $carouselSubtitle;
+                }
+            }
+        }
+    }
+
     render_template('header', ['pageTitle' => $siteName]);
-    render_template('home', compact('posts', 'slides', 'pageNum', 'totalPages'));
+    render_template('home', compact('posts', 'slides', 'pageNum', 'totalPages', 'carouselHeight', 'carouselFit', 'carouselTextAlign', 'carouselTextColor', 'carouselTitleSize', 'carouselSubtitleSize'));
     render_template('footer');
 
 } elseif (preg_match('#^/article/([^/]+)$#', $path, $m)) {

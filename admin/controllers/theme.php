@@ -51,16 +51,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'save_ui') {
             $slug = $_POST['theme'] ?? 'default';
-            // 轮播图：处理上传文件和已有图片
+            // 轮播图：处理上传文件和已有图片（过滤 base64 预览数据）
             $images = [];
             foreach (($_POST['carousel_images'] ?? []) as $imgJson) {
                 $img = json_decode($imgJson, true);
-                if (is_array($img) && !empty($img['url'])) {
-                    $images[] = $img;
+                if (is_array($img) && !empty($img['url']) && !str_starts_with($img['url'], 'data:')) {
+                    $images[] = ['url' => $img['url'], 'title' => $img['title'] ?? ''];
                 }
             }
-            // 处理新上传的轮播图
-            if (!empty($_FILES['carousel_upload'])) {
+            // 处理新上传的轮播图（base64 预览项的真正文件在此上传）
+            if (!empty($_FILES['carousel_upload']) && $_FILES['carousel_upload']['error'] === UPLOAD_ERR_OK) {
                 $up = \App\Core\Upload::file($_FILES['carousel_upload'], 'covers');
                 if ($up['success']) {
                     $images[] = ['url' => $up['path'], 'title' => ''];
@@ -68,7 +68,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             Setting::save([
                 'theme_' . $slug . '_carousel' => isset($_POST['ui_carousel']) ? '1' : '0',
-                'theme_' . $slug . '_carousel_images' => json_encode($images, JSON_UNESCAPED_UNICODE),
+                'theme_' . $slug . '_carousel_images' => json_encode($images, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'theme_' . $slug . '_carousel_height' => (string)(int)($_POST['carousel_height'] ?? 400),
+                'theme_' . $slug . '_carousel_fit' => $_POST['carousel_fit'] ?? 'cover',
+                'theme_' . $slug . '_carousel_align' => $_POST['carousel_align'] ?? 'center',
+                'theme_' . $slug . '_carousel_text_color' => $_POST['carousel_text_color'] ?? '#ffffff',
+                'theme_' . $slug . '_carousel_title_size' => (string)(int)($_POST['carousel_title_size'] ?? 32),
+                'theme_' . $slug . '_carousel_subtitle_size' => (string)(int)($_POST['carousel_subtitle_size'] ?? 18),
+                'theme_' . $slug . '_carousel_title' => trim($_POST['carousel_title'] ?? ''),
+                'theme_' . $slug . '_carousel_subtitle' => trim($_POST['carousel_subtitle'] ?? ''),
                 'theme_' . $slug . '_footer_show' => isset($_POST['ui_footer_show']) ? '1' : '0',
                 'theme_' . $slug . '_footer_desc' => trim($_POST['ui_footer_desc'] ?? ''),
                 'theme_' . $slug . '_footer_copyright' => trim($_POST['ui_footer_copyright'] ?? ''),
@@ -260,16 +268,64 @@ if ($currentTheme):
             <div class="carousel-img-list" id="carousel-img-list">
                 <?php foreach ($carouselImages as $ci): ?>
                     <div class="carousel-img-item">
-                        <img src="<?php echo e($ci['url']); ?>" alt="">
-                        <span class="carousel-img-title"><?php echo e($ci['title'] ?? ''); ?></span>
+                        <img src="<?php echo e($ci['url'] ?? ''); ?>" alt="">
+                        <span class="carousel-img-title"><?php echo e(($ci['title'] ?? '') ?: ($ci['subtitle'] ?? '')); ?></span>
                         <button type="button" class="btn btn-sm btn-danger" onclick="this.parentNode.remove()">删除</button>
-                        <input type="hidden" name="carousel_images[]" value="<?php echo e(json_encode($ci)); ?>">
+                        <input type="hidden" name="carousel_images[]" value="<?php echo e(json_encode(['url' => $ci['url'] ?? '', 'title' => $ci['title'] ?? '', 'subtitle' => $ci['subtitle'] ?? ''], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); ?>">
                     </div>
                 <?php endforeach; ?>
             </div>
             <div style="display:flex; gap:8px; align-items:center; margin-top:8px;">
                 <button type="button" class="btn btn-sm btn-secondary" onclick="wp_add_carousel_image()">+ 添加图片</button>
                 <span class="hint">可上传或填图床链接，支持多张。</span>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>轮播图高度（px）</label>
+                <input type="number" name="carousel_height" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_carousel_height', '400')); ?>" min="100" max="1000">
+            </div>
+            <div class="form-group">
+                <label>图片填充方式</label>
+                <select name="carousel_fit">
+                    <?php $fit = setting('theme_' . $currentTheme['slug'] . '_carousel_fit', 'cover'); ?>
+                    <option value="cover" <?php echo $fit === 'cover' ? 'selected' : ''; ?>>铺满（可能裁剪）</option>
+                    <option value="contain" <?php echo $fit === 'contain' ? 'selected' : ''; ?>>按图片大小（不裁剪）</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>文字位置</label>
+                <select name="carousel_align">
+                    <?php $align = setting('theme_' . $currentTheme['slug'] . '_carousel_align', 'center'); ?>
+                    <option value="center" <?php echo $align === 'center' ? 'selected' : ''; ?>>居中</option>
+                    <option value="left" <?php echo $align === 'left' ? 'selected' : ''; ?>>居左</option>
+                    <option value="right" <?php echo $align === 'right' ? 'selected' : ''; ?>>居右</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>主标题字号（px）</label>
+                <input type="number" name="carousel_title_size" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_carousel_title_size', '32')); ?>" min="12" max="100">
+            </div>
+            <div class="form-group">
+                <label>副标题字号（px）</label>
+                <input type="number" name="carousel_subtitle_size" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_carousel_subtitle_size', '18')); ?>" min="12" max="80">
+            </div>
+            <div class="form-group">
+                <label>文字颜色</label>
+                <input type="color" name="carousel_text_color" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_carousel_text_color', '#ffffff')); ?>" style="height:40px; padding:4px;">
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>轮播图主标题（大字）</label>
+                <input type="text" name="carousel_title" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_carousel_title', '')); ?>" placeholder="例如：社会你麻哥">
+            </div>
+            <div class="form-group">
+                <label>轮播图副标题（小字）</label>
+                <input type="text" name="carousel_subtitle" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_carousel_subtitle', '')); ?>" placeholder="例如：未来无所不能">
             </div>
         </div>
 

@@ -112,6 +112,7 @@ a:hover { color: var(--primary-hover); }
 .slide-content h2 a { color: #fff; }
 .slide-content h2 a:hover { text-decoration: underline; }
 .slide-content p { color: #e5e7eb; max-width: 640px; }
+.slide-subtitle { color: #e5e7eb; max-width: 640px; margin: 0; }
 
 .carousel-btn {
     position: absolute; top: 50%; transform: translateY(-50%);

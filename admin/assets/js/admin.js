@@ -233,6 +233,25 @@ function wp_toggle_sidebar() {
     document.body.classList.toggle('sidebar-collapsed');
 }
 
+// 三点下拉菜单
+function wp_toggle_dropdown(btn) {
+    var menu = btn.parentNode.querySelector('.dropdown-menu');
+    if (!menu) return;
+    // 关闭其他下拉
+    document.querySelectorAll('.dropdown-menu.open').forEach(function (m) {
+        if (m !== menu) m.classList.remove('open');
+    });
+    menu.classList.toggle('open');
+}
+// 点击其他地方关闭下拉
+document.addEventListener('click', function (e) {
+    if (!e.target.closest('.dropdown')) {
+        document.querySelectorAll('.dropdown-menu.open').forEach(function (m) {
+            m.classList.remove('open');
+        });
+    }
+});
+
 // 主题安装弹窗
 function wp_open_install_theme() {
     var modal = document.getElementById('install-theme-modal');
@@ -245,49 +264,65 @@ function wp_close_install_theme() {
 
 // ===== 轮播图管理 =====
 function wp_add_carousel_image() {
-    // 弹出面板：输入图床链接或上传
-    var url = prompt('请输入轮播图链接（或留空后点确定上传）：');
-    // 改用内置面板提示
+    // 弹出内置面板：输入图床链接或上传
     var box = document.createElement('div');
-    box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:1000;';
-    box.innerHTML = '<div style="background:#fff;border-radius:12px;padding:24px;width:440px;max-width:92vw;">' +
-        '<div style="font-size:16px;font-weight:700;margin-bottom:16px;">添加轮播图</div>' +
-        '<div style="margin-bottom:12px;"><label style="font-size:13px;color:#666;display:block;margin-bottom:6px;">图床链接</label>' +
-        '<input type="text" id="carousel-url" placeholder="https://..." style="width:100%;padding:8px 12px;border:1px solid #d9d9d9;border-radius:6px;"></div>' +
-        '<div style="margin-bottom:16px;"><label style="font-size:13px;color:#666;display:block;margin-bottom:6px;">或上传图片</label>' +
+    box.className = 'modal-overlay';
+    box.id = 'carousel-add-modal';
+    box.style.display = 'flex';
+    box.innerHTML = '<div class="modal" style="width:460px;">' +
+        '<div class="modal-header"><span class="card-title">添加轮播图</span>' +
+        '<button type="button" class="modal-close" onclick="wp_close_carousel_add()">×</button></div>' +
+        '<div class="modal-body">' +
+        '<div class="form-group"><label>图床链接</label>' +
+        '<input type="text" id="carousel-url" placeholder="https://..."></div>' +
+        '<div class="form-group"><label>或上传图片</label>' +
         '<input type="file" id="carousel-file" accept="image/*"></div>' +
-        '<div style="display:flex;justify-content:flex-end;gap:8px;">' +
-        '<button class="btn btn-sm btn-secondary" onclick="this.closest(\'div[style]\').parentNode.remove()">取消</button>' +
-        '<button class="btn btn-sm btn-primary" onclick="wp_confirm_carousel_add()">添加</button>' +
+        '<div class="form-row">' +
+        '<div class="form-group"><label>主标题（可选，大字）</label>' +
+        '<input type="text" id="carousel-title" placeholder="例如：社会你麻哥"></div>' +
+        '<div class="form-group"><label>副标题（可选，小字）</label>' +
+        '<input type="text" id="carousel-subtitle" placeholder="例如：未来无所不能"></div>' +
+        '</div>' +
+        '</div>' +
+        '<div class="modal-footer">' +
+        '<button type="button" class="btn btn-secondary" onclick="wp_close_carousel_add()">取消</button>' +
+        '<button type="button" class="btn btn-primary" onclick="wp_confirm_carousel_add()">添加</button>' +
         '</div></div>';
     document.body.appendChild(box);
 }
 
+function wp_close_carousel_add() {
+    var box = document.getElementById('carousel-add-modal');
+    if (box) box.remove();
+}
+
 function wp_confirm_carousel_add() {
-    var url = document.getElementById('carousel-url').value.trim();
-    var file = document.getElementById('carousel-file').files[0];
+    var urlInput = document.getElementById('carousel-url');
+    var fileInput = document.getElementById('carousel-file');
+    var titleInput = document.getElementById('carousel-title');
+    var subtitleInput = document.getElementById('carousel-subtitle');
+    var url = urlInput ? urlInput.value.trim() : '';
+    var file = fileInput ? fileInput.files[0] : null;
+    var title = titleInput ? titleInput.value.trim() : '';
+    var subtitle = subtitleInput ? subtitleInput.value.trim() : '';
     var list = document.getElementById('carousel-img-list');
 
     if (file) {
-        // 上传文件：直接触发 form 的上传 input（简化：读取为 base64 预览，但实际上传走 save_ui 的 carousel_upload）
-        // 这里用 FileReader 预览，并把文件放到隐藏的上传 input
         var reader = new FileReader();
         reader.onload = function (ev) {
-            var imgData = { url: ev.target.result, title: '', is_base64: true };
-            wp_append_carousel_item(list, imgData);
+            wp_append_carousel_item(list, { url: ev.target.result, title: title, subtitle: subtitle });
         };
         reader.readAsDataURL(file);
-        // 同时把文件复制到 carousel_upload input
         var uploadInput = document.getElementById('carousel-upload-input');
         if (uploadInput) {
             var dt = new DataTransfer();
             dt.items.add(file);
             uploadInput.files = dt.files;
         }
-        document.querySelector('#carousel-url').closest('div[style]').parentNode.remove();
+        wp_close_carousel_add();
     } else if (url) {
-        wp_append_carousel_item(list, { url: url, title: '' });
-        document.querySelector('#carousel-url').closest('div[style]').parentNode.remove();
+        wp_append_carousel_item(list, { url: url, title: title, subtitle: subtitle });
+        wp_close_carousel_add();
     } else {
         alert('请填写链接或选择文件');
     }
@@ -297,10 +332,11 @@ function wp_append_carousel_item(list, img) {
     if (!list) return;
     var item = document.createElement('div');
     item.className = 'carousel-img-item';
+    var val = JSON.stringify({ url: img.url, title: img.title || '', subtitle: img.subtitle || '' });
     item.innerHTML = '<img src="' + img.url + '" alt="">' +
-        '<span class="carousel-img-title">' + (img.title || '') + '</span>' +
+        '<span class="carousel-img-title">' + (img.title || img.subtitle || '') + '</span>' +
         '<button type="button" class="btn btn-sm btn-danger" onclick="this.parentNode.remove()">删除</button>' +
-        '<input type="hidden" name="carousel_images[]" value="' + JSON.stringify({ url: img.url, title: img.title || '' }).replace(/"/g, '&quot;') + '">';
+        '<input type="hidden" name="carousel_images[]" value="' + val.replace(/"/g, '&quot;') + '">';
     list.appendChild(item);
 }
 
@@ -334,6 +370,18 @@ function wp_open_publish() {
     var cs = document.getElementById('post-comment-status');
     var csSel = document.getElementById('publish-comment-status');
     if (cs && csSel) csSel.value = cs.value;
+
+    // 回填封面图床链接
+    var coverHidden = document.getElementById('post-cover');
+    var coverUrl = document.getElementById('cover-url-input');
+    if (coverHidden && coverUrl) {
+        var cv = coverHidden.value || '';
+        if (cv && cv.indexOf('http') === 0) {
+            coverUrl.value = cv;
+        } else {
+            coverUrl.value = '';
+        }
+    }
 
     modal.style.display = 'flex';
 }
@@ -592,7 +640,52 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+
+    // 自动保存草稿（仅文章编辑页，每 30 秒静默保存）
+    wp_init_autosave();
 });
+
+// ===== 自动保存草稿 =====
+function wp_init_autosave() {
+    var form = document.getElementById('post-form');
+    var titleInput = document.getElementById('post-title-input');
+    if (!form || !titleInput) return;
+
+    var lastSaved = '';
+    setInterval(function () {
+        // 只有内容变化才保存
+        wp_sync_content();
+        var title = titleInput.value.trim();
+        var content = document.getElementById('post-content').value;
+        var snapshot = title + '|' + content;
+        if (snapshot === lastSaved || title === '') return;
+
+        var token = form.querySelector('input[name="_token"]');
+        var idInput = form.querySelector('input[name="id"]');
+        var ctInput = document.getElementById('post-content-type');
+
+        var fd = new FormData();
+        fd.append('action', 'autosave');
+        fd.append('title', title);
+        fd.append('content', content);
+        fd.append('content_type', ctInput ? ctInput.value : 'html');
+        fd.append('id', idInput ? idInput.value : '0');
+        if (token) fd.append('_token', token.value);
+
+        fetch(window.location.href, {
+            method: 'POST', body: fd,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res.ok) {
+                lastSaved = snapshot;
+                // 如果是新文章自动保存，更新隐藏 id
+                if (res.id && idInput && idInput.value === '0') {
+                    idInput.value = res.id;
+                }
+            }
+        }).catch(function () {});
+    }, 30000);
+}
 
 // ===== 标题面板 =====
 function wp_toggle_heading_panel() {

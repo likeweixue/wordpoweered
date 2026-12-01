@@ -17,19 +17,30 @@ $search = trim($_GET['search'] ?? '');
 $pageNum = max(1, (int)($_GET['p'] ?? 1));
 $perPage = 20;
 
-// 处理删除
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+// 处理操作
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!Csrf::verify($_POST['_token'] ?? '')) {
         flash('error', 'CSRF 校验失败。');
     } else {
-        if ($_POST['action'] === 'delete' && !empty($_POST['id'])) {
+        $action = $_POST['action'] ?? '';
+        if ($action === 'delete' && !empty($_POST['id'])) {
             Post::delete((int)$_POST['id']);
             flash('success', '文章已删除。');
-        } elseif ($_POST['action'] === 'bulk_delete' && !empty($_POST['ids'])) {
+        } elseif ($action === 'bulk_delete' && !empty($_POST['ids'])) {
             foreach ($_POST['ids'] as $id) {
                 Post::delete((int)$id);
             }
             flash('success', '已批量删除所选文章。');
+        } elseif ($action === 'toggle_visibility' && !empty($_POST['id'])) {
+            $p = Post::find((int)$_POST['id']);
+            if ($p) {
+                $newStatus = $p['status'] === 'published' ? 'draft' : 'published';
+                Post::update($p['id'], ['status' => $newStatus]);
+                flash('success', $newStatus === 'published' ? '文章已设为公开。' : '文章已设为私密。');
+            }
+        } elseif ($action === 'unpublish' && !empty($_POST['id'])) {
+            Post::update((int)$_POST['id'], ['status' => 'draft']);
+            flash('success', '文章已取消发布。');
         }
     }
     redirect('admin/index.php?page=posts&status=' . urlencode($status));
@@ -95,8 +106,27 @@ ob_start();
                         <td><?php echo $p['views']; ?></td>
                         <td><?php echo e($p['created_at']); ?></td>
                         <td class="actions">
-                            <a href="<?php echo url('admin/index.php?page=post_edit&id=' . $p['id']); ?>" class="btn btn-sm btn-secondary">编辑</a>
-                            <button type="submit" name="id" value="<?php echo $p['id']; ?>" onclick="return wp_confirm('确定删除这篇文章吗？')" class="btn btn-sm btn-danger" formaction="<?php echo url('admin/index.php?page=posts&status=' . urlencode($status)); ?>">删除</button>
+                            <button type="submit" name="action" value="toggle_visibility" class="icon-btn eye-btn <?php echo $p['status'] === 'published' ? 'is-public' : ''; ?>" title="<?php echo $p['status'] === 'published' ? '公开（点击设为私密）' : '私密（点击设为公开）'; ?>">
+                                <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 4C6 4 1.5 8 1.5 12S6 20 12 20s10.5-4 10.5-8S18 4 12 4zm0 13a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+                                <input type="hidden" name="id" value="<?php echo $p['id']; ?>">
+                            </button>
+                            <div class="dropdown">
+                                <button type="button" class="icon-btn dots-btn" onclick="wp_toggle_dropdown(this)" title="更多操作">
+                                    <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
+                                </button>
+                                <div class="dropdown-menu">
+                                    <a href="<?php echo url('admin/index.php?page=post_edit&id=' . $p['id']); ?>" class="dropdown-item">编辑</a>
+                                    <a href="<?php echo url('article/' . e($p['slug'])); ?>" target="_blank" class="dropdown-item">查看</a>
+                                    <?php if ($p['status'] === 'published'): ?>
+                                        <button type="submit" name="action" value="unpublish" class="dropdown-item danger" onclick="return wp_confirm('确定取消发布这篇文章吗？')">
+                                            <input type="hidden" name="id" value="<?php echo $p['id']; ?>">取消发布
+                                        </button>
+                                    <?php endif; ?>
+                                    <button type="submit" name="action" value="delete" class="dropdown-item danger" onclick="return wp_confirm('确定删除这篇文章吗？')">
+                                        <input type="hidden" name="id" value="<?php echo $p['id']; ?>">删除
+                                    </button>
+                                </div>
+                            </div>
                         </td>
                     </tr>
                 <?php endforeach; ?>

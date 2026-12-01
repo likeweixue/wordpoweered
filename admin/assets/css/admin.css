@@ -589,6 +589,33 @@ input.editor-title-input::placeholder { color: #c0c0c0; }
 .carousel-img-item img { width: 100%; height: 70px; object-fit: cover; border-radius: 4px; }
 .carousel-img-title { font-size: 12px; color: #666; }
 
+/* ===== 列表操作列（眼睛 + 三点） ===== */
+.actions { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border-radius: 6px; border: none;
+    background: none; cursor: pointer; color: var(--cf-text-muted);
+    padding: 0; vertical-align: middle;
+}
+.icon-btn:hover { background: #f3f4f6; color: var(--cf-text); }
+.eye-btn.is-public { color: var(--cf-primary); }
+.eye-btn:not(.is-public) { color: #ccc; }
+.dropdown { position: relative; display: inline-block; }
+.dropdown-menu {
+    display: none; position: absolute; right: 0; top: 100%; z-index: 50;
+    min-width: 140px; background: #fff; border: 1px solid var(--cf-border);
+    border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 4px;
+}
+.dropdown-menu.open { display: block; }
+.dropdown-item {
+    display: block; width: 100%; text-align: left; padding: 8px 12px;
+    border: none; background: none; cursor: pointer; font-size: 14px;
+    color: var(--cf-text); border-radius: 6px; text-decoration: none;
+}
+.dropdown-item:hover { background: #f5f5f5; text-decoration: none; color: var(--cf-text); }
+.dropdown-item.danger { color: #dc2626; }
+.dropdown-item.danger:hover { background: #fef2f2; color: #dc2626; }
+
 
 /* ===== 菜单管理（左右分栏 + 拖拽） ===== */
 .menu-manager { display: flex; gap: 16px; align-items: flex-start; }

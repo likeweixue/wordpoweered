@@ -5,17 +5,34 @@
  */
 $themeSlug = setting('theme', 'default');
 $carouselShow = setting('theme_' . $themeSlug . '_carousel', '1') === '1';
+// 判断是否为完整 URL（外链）
+$isFullUrl = function ($u) { return (bool)preg_match('#^https?://#i', $u); };
 ?>
 <?php if ($slides && $carouselShow): ?>
-<div class="carousel" id="carousel">
+<div class="carousel" id="carousel" style="height:<?php echo (int)$carouselHeight; ?>px;">
     <?php foreach ($slides as $i => $slide): ?>
-        <div class="slide <?php echo $i === 0 ? 'active' : ''; ?>" style="background-image:url('<?php echo url($slide['cover']); ?>');">
+        <?php
+        $coverUrl = $isFullUrl($slide['cover']) ? $slide['cover'] : url($slide['cover']);
+        $isCustom = !empty($slide['is_custom']);
+        ?>
+        <div class="slide <?php echo $i === 0 ? 'active' : ''; ?>" style="background-image:url('<?php echo e($coverUrl); ?>'); background-size:<?php echo e($carouselFit ?? 'cover'); ?>;"> 
             <div class="slide-overlay">
                 <div class="container">
-                    <div class="slide-content">
-                        <span class="slide-category"><?php echo e($slide['category_name'] ?? '文章'); ?></span>
-                        <h2><a href="<?php echo url('article/' . $slide['slug']); ?>"><?php echo e($slide['title']); ?></a></h2>
-                        <p><?php echo e(excerpt($slide['content'], 100)); ?></p>
+                    <div class="slide-content" style="text-align:<?php echo e($carouselTextAlign); ?>;">
+                        <?php if ($isCustom): ?>
+                            <?php if (!empty($slide['title'])): ?>
+                                <h2 style="font-size:<?php echo (int)$carouselTitleSize; ?>px; color:<?php echo e($carouselTextColor); ?>; margin:0;"><?php echo e($slide['title']); ?></h2>
+                            <?php endif; ?>
+                            <?php if (!empty($slide['subtitle'])): ?>
+                                <p class="slide-subtitle" style="font-size:<?php echo (int)$carouselSubtitleSize; ?>px; color:<?php echo e($carouselTextColor); ?>; margin-top:8px;"><?php echo e($slide['subtitle']); ?></p>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            <?php if (!empty($slide['category_name'])): ?>
+                                <span class="slide-category"><?php echo e($slide['category_name']); ?></span>
+                            <?php endif; ?>
+                            <h2><a href="<?php echo url('article/' . $slide['slug']); ?>"><?php echo e($slide['title']); ?></a></h2>
+                            <p><?php echo e(excerpt($slide['content'], 100)); ?></p>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
