@@ -205,6 +205,17 @@ body.sidebar-collapsed .sidebar .logout-btn { margin: 0 auto; }
 
 /* 表格 */
 .table-wrap { overflow-x: auto; }
+/* 让表格区贴住卡片边缘（抵消 card 的 padding） */
+.card > .table-wrap,
+.card > form > .table-wrap {
+    margin-left: -22px;
+    margin-right: -22px;
+}
+.card > .table-wrap:last-child,
+.card > form > .table-wrap:last-child {
+    margin-bottom: -22px;
+}
+.card > form > .bulk-bar { margin-left: -22px; margin-right: -22px; }
 table.data-table { width: 100%; border-collapse: collapse; }
 .data-table th {
     text-align: left; font-size: 12px; font-weight: 700;
@@ -615,6 +626,19 @@ input.editor-title-input::placeholder { color: #c0c0c0; }
 .dropdown-item:hover { background: #f5f5f5; text-decoration: none; color: var(--cf-text); }
 .dropdown-item.danger { color: #dc2626; }
 .dropdown-item.danger:hover { background: #fef2f2; color: #dc2626; }
+
+/* 批量操作栏 */
+.bulk-bar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 16px; background: #fef7f0; border-bottom: 1px solid #fde8d8;
+    font-size: 13px; color: var(--cf-text);
+}
+
+/* 说说列表 */
+.say-list { border-top: 1px solid var(--cf-border); }
+.say-item { padding: 16px 0; border-bottom: 1px solid var(--cf-border); }
+.say-content { font-size: 15px; line-height: 1.7; margin-bottom: 8px; }
+.say-meta { display: flex; align-items: center; gap: 14px; font-size: 12px; color: #999; }
 
 
 /* ===== 菜单管理（左右分栏 + 拖拽） ===== */

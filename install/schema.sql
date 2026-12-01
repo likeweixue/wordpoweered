@@ -106,6 +106,27 @@ CREATE TABLE IF NOT EXISTS `attachments` (
   `mime` VARCHAR(120) NOT NULL DEFAULT '',
   `size` BIGINT UNSIGNED NOT NULL DEFAULT 0,
   `user_id` INT UNSIGNED NULL,
+  `folder_id` INT UNSIGNED NULL,
+  `tag` VARCHAR(120) NOT NULL DEFAULT '',
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 附件文件夹表
+CREATE TABLE IF NOT EXISTS `attachment_folders` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(120) NOT NULL,
+  `slug` VARCHAR(120) NOT NULL,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 说说表
+CREATE TABLE IF NOT EXISTS `says` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `content` TEXT NOT NULL,
+  `author_id` INT UNSIGNED NOT NULL,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'published',
   `created_at` DATETIME NOT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

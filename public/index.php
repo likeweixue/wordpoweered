@@ -231,6 +231,18 @@ if ($path === '/' || $path === '/index.php') {
     render_template('page', compact('page'));
     render_template('footer');
 
+} elseif ($path === '/says') {
+    // 说说
+    $perPage = 20;
+    $pageNum = max(1, (int)($_GET['p'] ?? 1));
+    $result = \App\Models\Say::paginate($pageNum, $perPage);
+    $says = $result['items'];
+    $totalPages = max(1, (int)ceil($result['total'] / $perPage));
+
+    render_template('header', ['pageTitle' => '说说']);
+    render_template('says', compact('says', 'pageNum', 'totalPages'));
+    render_template('footer');
+
 } elseif ($path === '/search') {
     // 搜索
     $q = trim($_GET['q'] ?? '');

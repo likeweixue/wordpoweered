@@ -11,29 +11,47 @@ use App\Models\User;
 use App\Models\Category;
 use App\Models\Tag;
 use App\Models\Attachment;
+use App\Core\Auth;
 
-$postCount = Post::count('all');
-$publishedCount = Post::count('published');
-$draftCount = Post::count('draft');
-$userCount = User::count();
-$commentCount = Comment::count('all');
-$pendingComments = Comment::count('pending');
-$categoryCount = Category::count();
-$tagCount = Tag::count();
-$attachmentCount = Attachment::count();
+$isAdmin = Auth::isAdmin();
+$uid = Auth::id();
 
-// 总浏览量
-$totalViews = \App\Core\Database::fetch('SELECT COALESCE(SUM(views),0) AS v FROM posts')['v'];
-
-// 最近文章
-$recentPosts = \App\Core\Database::fetchAll(
-    'SELECT p.*, c.name AS category_name FROM posts p LEFT JOIN categories c ON p.category_id = c.id ORDER BY p.created_at DESC LIMIT 5'
-);
-
-// 最近评论
-$recentComments = \App\Core\Database::fetchAll(
-    'SELECT cm.*, p.title AS post_title FROM comments cm LEFT JOIN posts p ON cm.post_id = p.id ORDER BY cm.created_at DESC LIMIT 5'
-);
+if ($isAdmin) {
+    $postCount = Post::count('all');
+    $publishedCount = Post::count('published');
+    $draftCount = Post::count('draft');
+    $userCount = User::count();
+    $commentCount = Comment::count('all');
+    $pendingComments = Comment::count('pending');
+    $categoryCount = Category::count();
+    $tagCount = Tag::count();
+    $attachmentCount = Attachment::count();
+    $totalViews = \App\Core\Database::fetch('SELECT COALESCE(SUM(views),0) AS v FROM posts')['v'];
+    $recentPosts = \App\Core\Database::fetchAll(
+        'SELECT p.*, c.name AS category_name FROM posts p LEFT JOIN categories c ON p.category_id = c.id ORDER BY p.created_at DESC LIMIT 5'
+    );
+    $recentComments = \App\Core\Database::fetchAll(
+        'SELECT cm.*, p.title AS post_title FROM comments cm LEFT JOIN posts p ON cm.post_id = p.id ORDER BY cm.created_at DESC LIMIT 5'
+    );
+} else {
+    // 普通用户只看自己的数据
+    $postCount = (int)\App\Core\Database::fetch('SELECT COUNT(*) AS c FROM posts WHERE author_id = ?', [$uid])['c'];
+    $publishedCount = (int)\App\Core\Database::fetch('SELECT COUNT(*) AS c FROM posts WHERE author_id = ? AND status = ?', [$uid, 'published'])['c'];
+    $draftCount = (int)\App\Core\Database::fetch('SELECT COUNT(*) AS c FROM posts WHERE author_id = ? AND status = ?', [$uid, 'draft'])['c'];
+    $userCount = User::count();
+    $commentCount = (int)\App\Core\Database::fetch('SELECT COUNT(*) AS c FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_id = ?)', [$uid])['c'];
+    $pendingComments = 0;
+    $categoryCount = Category::count();
+    $tagCount = Tag::count();
+    $attachmentCount = (int)\App\Core\Database::fetch('SELECT COUNT(*) AS c FROM attachments WHERE user_id = ?', [$uid])['c'];
+    $totalViews = \App\Core\Database::fetch('SELECT COALESCE(SUM(views),0) AS v FROM posts WHERE author_id = ?', [$uid])['v'];
+    $recentPosts = \App\Core\Database::fetchAll(
+        'SELECT p.*, c.name AS category_name FROM posts p LEFT JOIN categories c ON p.category_id = c.id WHERE p.author_id = ? ORDER BY p.created_at DESC LIMIT 5', [$uid]
+    );
+    $recentComments = \App\Core\Database::fetchAll(
+        'SELECT cm.*, p.title AS post_title FROM comments cm LEFT JOIN posts p ON cm.post_id = p.id WHERE p.author_id = ? ORDER BY cm.created_at DESC LIMIT 5', [$uid]
+    );
+}
 
 $pageTitle = '仪表盘';
 

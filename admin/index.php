@@ -32,6 +32,7 @@ $adminNav = [
     ],
     '内容' => [
         'posts'      => ['文章', 'article'],
+        'says'       => ['说说', 'comment'],
         'categories' => ['分类', 'folder'],
         'tags'       => ['标签', 'tag'],
         'pages'      => ['页面', 'file'],
@@ -43,6 +44,7 @@ $adminNav = [
         'menus' => ['菜单', 'menu'],
     ],
     '系统' => [
+        'overview' => ['概述', 'settings'],
         'settings' => ['系统设置', 'settings'],
         'users'    => ['用户管理', 'people'],
         'backup'   => ['备份', 'database'],
@@ -58,17 +60,19 @@ $allowedPages = [
     'dashboard' => true,
     'posts' => true,
     'post_edit' => true,
+    'overview' => true,
 ];
 
 // author：可上传附件、管理评论
 if ($role === 'author') {
     $allowedPages['media'] = true;
     $allowedPages['comments'] = true;
+    $allowedPages['says'] = true;
 }
 
 // editor / admin：内容、外观、系统全部权限
 if ($isAdmin) {
-    foreach (['categories', 'tags', 'pages', 'page_edit', 'comments', 'media', 'theme', 'menus', 'settings'] as $p) {
+    foreach (['says', 'categories', 'tags', 'pages', 'page_edit', 'comments', 'media', 'theme', 'menus', 'settings'] as $p) {
         $allowedPages[$p] = true;
     }
 }
@@ -80,10 +84,10 @@ if (Auth::isSuperAdmin()) {
 
 // 按角色过滤导航菜单
 $roleNavMap = [
-    'subscriber' => ['dashboard', 'posts'],
-    'author'     => ['dashboard', 'posts', 'media', 'comments'],
-    'editor'     => ['dashboard', 'posts', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings'],
-    'admin'      => ['dashboard', 'posts', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'users', 'backup'],
+    'subscriber' => ['dashboard', 'posts', 'overview'],
+    'author'     => ['dashboard', 'posts', 'says', 'media', 'comments', 'overview'],
+    'editor'     => ['dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'overview'],
+    'admin'      => ['dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'users', 'backup', 'overview'],
 ];
 $visiblePages = $roleNavMap[$role] ?? ['dashboard', 'posts'];
 

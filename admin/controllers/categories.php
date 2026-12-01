@@ -88,13 +88,20 @@ ob_start();
                     <td><?php echo e($c['description'] ?? ''); ?></td>
                     <td><?php echo $c['post_count']; ?></td>
                     <td class="actions">
-                        <a href="<?php echo url('admin/index.php?page=categories&edit=' . $c['id']); ?>" class="btn btn-sm btn-secondary">编辑</a>
-                        <form method="post" action="" style="display:inline;">
-                            <?php echo csrf_field(); ?>
-                            <input type="hidden" name="action" value="delete">
-                            <input type="hidden" name="id" value="<?php echo $c['id']; ?>">
-                            <button type="submit" class="btn btn-sm btn-danger" onclick="return wp_confirm('删除分类后，其下文章将归为未分类。确定删除？')">删除</button>
-                        </form>
+                        <div class="dropdown">
+                            <button type="button" class="icon-btn dots-btn" onclick="wp_toggle_dropdown(this)" title="更多操作">
+                                <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
+                            </button>
+                            <div class="dropdown-menu">
+                                <a href="<?php echo url('admin/index.php?page=categories&edit=' . $c['id']); ?>" class="dropdown-item">编辑</a>
+                                <form method="post" action="">
+                                    <?php echo csrf_field(); ?>
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="id" value="<?php echo $c['id']; ?>">
+                                    <button type="submit" class="dropdown-item danger" onclick="return wp_confirm('删除分类后，其下文章将归为未分类。确定删除？')">删除</button>
+                                </form>
+                            </div>
+                        </div>
                     </td>
                 </tr>
             <?php endforeach; ?>

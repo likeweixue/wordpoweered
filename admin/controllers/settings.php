@@ -19,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Setting::save([
                 'posts_per_page' => trim($_POST['posts_per_page'] ?? '10'),
                 'post_url_style' => $_POST['post_url_style'] ?? 'slug',
+                'show_cover' => isset($_POST['show_cover']) ? '1' : '0',
                 'comment_auto_approve' => isset($_POST['comment_auto_approve']) ? '1' : '0',
             ]);
         } else {
@@ -72,6 +73,13 @@ ob_start();
             <label class="checkbox" style="margin-top:8px;">
                 <input type="checkbox" name="comment_auto_approve" value="1" <?php echo setting('comment_auto_approve', '1') === '1' ? 'checked' : ''; ?>>
                 评论自动通过审核
+            </label>
+        </div>
+        <div class="form-group">
+            <label>首页显示</label>
+            <label class="checkbox" style="margin-top:8px;">
+                <input type="checkbox" name="show_cover" value="1" <?php echo setting('show_cover', '1') === '1' ? 'checked' : ''; ?>>
+                在文章列表显示封面图
             </label>
         </div>
         <button type="submit" class="btn btn-primary">保存文章设置</button>

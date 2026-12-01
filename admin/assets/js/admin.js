@@ -202,12 +202,24 @@ function wp_copy_url(url, name) {
     alert('已复制「' + name + '」的链接：\n' + url);
 }
 
-// 全选复选框
+// 全选复选框 + 批量操作栏
+function wp_update_bulk_bar() {
+    var checked = document.querySelectorAll('.row-checkbox:checked').length;
+    var bar = document.getElementById('bulk-bar');
+    var count = document.getElementById('bulk-count');
+    if (bar) bar.style.display = checked > 0 ? 'flex' : 'none';
+    if (count) count.textContent = '已选 ' + checked + ' 项';
+}
+
 document.addEventListener('change', function (e) {
     if (e.target && e.target.id === 'select-all') {
         document.querySelectorAll('.row-checkbox').forEach(function (cb) {
             cb.checked = e.target.checked;
         });
+        wp_update_bulk_bar();
+    }
+    if (e.target && e.target.classList.contains('row-checkbox')) {
+        wp_update_bulk_bar();
     }
 });
 
@@ -259,6 +271,55 @@ function wp_open_install_theme() {
 }
 function wp_close_install_theme() {
     var modal = document.getElementById('install-theme-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+// ===== 附件详情面板 =====
+function wp_view_attachment(id, name, mime, size, time, url) {
+    var modal = document.getElementById('attachment-modal');
+    if (!modal) return;
+    document.getElementById('att-modal-title').textContent = '附件：' + name;
+    document.getElementById('att-name').textContent = name;
+    document.getElementById('att-mime').textContent = mime || '—';
+    document.getElementById('att-size').textContent = wp_format_bytes(size);
+    document.getElementById('att-time').textContent = time;
+    document.getElementById('att-url').value = url;
+    // 预览
+    var preview = document.getElementById('att-preview');
+    if (mime && mime.indexOf('image/') === 0) {
+        preview.innerHTML = '<img src="' + url + '" style="max-width:100%; max-height:260px; border-radius:6px;">';
+    } else {
+        preview.innerHTML = '<div style="color:#999; padding:30px 0;">此文件不支持预览</div>';
+    }
+    modal.style.display = 'flex';
+}
+function wp_close_attachment() {
+    var modal = document.getElementById('attachment-modal');
+    if (modal) modal.style.display = 'none';
+}
+function wp_copy_att_url() {
+    var input = document.getElementById('att-url');
+    if (!input) return;
+    input.select();
+    document.execCommand('copy');
+    alert('链接已复制');
+}
+function wp_format_bytes(bytes) {
+    if (!bytes) return '0 B';
+    var units = ['B', 'KB', 'MB', 'GB'];
+    var i = 0;
+    var n = bytes;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return n.toFixed(i === 0 ? 0 : 1) + ' ' + units[i];
+}
+
+// ===== 文件夹 =====
+function wp_create_folder() {
+    var modal = document.getElementById('folder-modal');
+    if (modal) modal.style.display = 'flex';
+}
+function wp_close_folder() {
+    var modal = document.getElementById('folder-modal');
     if (modal) modal.style.display = 'none';
 }
 

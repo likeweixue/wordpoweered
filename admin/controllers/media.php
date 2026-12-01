@@ -25,6 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file'])) {
                 'mime' => $_FILES['file']['type'] ?? '',
                 'size' => $_FILES['file']['size'] ?? 0,
                 'user_id' => Auth::id(),
+                'folder_id' => (int)($_POST['folder_id'] ?? 0) ?: null,
             ]);
             flash('success', '文件上传成功。');
         } else {
@@ -51,11 +52,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     redirect('admin/index.php?page=media');
 }
 
+// 创建文件夹
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'create_folder') {
+    if (!Csrf::verify($_POST['_token'] ?? '')) {
+        flash('error', 'CSRF 校验失败。');
+    } else {
+        $name = trim($_POST['folder_name'] ?? '');
+        if ($name !== '') {
+            $slug = preg_replace('/[^a-zA-Z0-9\x{4e00}-\x{9fa5}-]+/u', '-', $name);
+            $slug = trim($slug, '-') ?: 'folder-' . time();
+            \App\Core\Database::execute('INSERT INTO attachment_folders (name, slug, created_at) VALUES (?, ?, NOW())', [$name, $slug]);
+            flash('success', '文件夹已创建。');
+        }
+    }
+    redirect('admin/index.php?page=media');
+}
+
 $pageNum = max(1, (int)($_GET['p'] ?? 1));
-$result = Attachment::paginate($pageNum, 24);
+$folderId = (int)($_GET['folder'] ?? 0);
+$result = Attachment::paginate($pageNum, 24, $folderId);
 $attachments = $result['items'];
 $total = $result['total'];
 $totalPages = max(1, (int)ceil($total / 24));
+
+// 文件夹列表
+$folders = \App\Core\Database::fetchAll('SELECT * FROM attachment_folders ORDER BY created_at DESC');
 
 // 判断是否为图片
 function is_image(string $path): bool
@@ -66,6 +87,7 @@ function is_image(string $path): bool
 // 顶栏上传按钮（label 触发隐藏的文件选择，选择后自动提交）
 $topbarAction = '<form method="post" action="" enctype="multipart/form-data" id="media-upload-form" style="display:inline;">
         ' . csrf_field() . '
+        <input type="hidden" name="folder_id" value="' . $folderId . '">
         <input type="file" name="file" id="media-file-input" required style="display:none;" onchange="document.getElementById(\'media-upload-form\').submit();">
         <label for="media-file-input" class="btn btn-sm btn-primary" style="cursor:pointer;">上传文件</label>
     </form>';
@@ -75,12 +97,18 @@ ob_start();
 <div class="card">
     <div class="card-header">
         <span class="card-title">媒体库（<?php echo $total; ?>）</span>
-        <span class="hint">点击右上角「上传文件」即可上传，支持图片、文档、压缩包、音视频，单文件最大 50MB。</span>
+        <div style="display:flex; gap:8px; align-items:center;">
+            <a href="<?php echo url('admin/index.php?page=media'); ?>" class="btn btn-sm <?php echo $folderId === 0 ? 'btn-primary' : 'btn-secondary'; ?>">全部</a>
+            <?php foreach ($folders as $f): ?>
+                <a href="<?php echo url('admin/index.php?page=media&folder=' . $f['id']); ?>" class="btn btn-sm <?php echo $folderId === (int)$f['id'] ? 'btn-primary' : 'btn-secondary'; ?>"><?php echo e($f['name']); ?></a>
+            <?php endforeach; ?>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="wp_create_folder()">+ 新建文件夹</button>
+        </div>
     </div>
     <?php if ($attachments): ?>
     <div class="media-grid">
         <?php foreach ($attachments as $att): ?>
-            <div class="media-item" onclick="wp_copy_url('<?php echo url($att['path']); ?>', '<?php echo e(addslashes($att['filename'])); ?>')">
+            <div class="media-item" onclick="wp_view_attachment(<?php echo $att['id']; ?>, '<?php echo e(addslashes($att['filename'])); ?>', '<?php echo e($att['mime']); ?>', '<?php echo (int)$att['size']; ?>', '<?php echo e($att['created_at']); ?>', '<?php echo url($att['path']); ?>')">
                 <div class="media-thumb">
                     <?php if (is_image($att['path'])): ?>
                         <img src="<?php echo url($att['path']); ?>" alt="<?php echo e($att['filename']); ?>">
@@ -93,14 +121,6 @@ ob_start();
                     <span><?php echo format_bytes((int)$att['size']); ?></span>
                     <span><?php echo e(date('Y-m-d', strtotime($att['created_at']))); ?></span>
                 </div>
-                <div style="padding:0 10px 10px;">
-                    <form method="post" action="" onclick="event.stopPropagation();">
-                        <?php echo csrf_field(); ?>
-                        <input type="hidden" name="action" value="delete">
-                        <input type="hidden" name="id" value="<?php echo $att['id']; ?>">
-                        <button type="submit" class="btn btn-sm btn-danger" style="width:100%;" onclick="return wp_confirm('确定删除这个附件吗？')">删除</button>
-                    </form>
-                </div>
             </div>
         <?php endforeach; ?>
     </div>
@@ -111,7 +131,7 @@ ob_start();
             <?php if ($i === $pageNum): ?>
                 <span class="current"><?php echo $i; ?></span>
             <?php else: ?>
-                <a href="<?php echo url('admin/index.php?page=media&p=' . $i); ?>"><?php echo $i; ?></a>
+                <a href="<?php echo url('admin/index.php?page=media&folder=' . $folderId . '&p=' . $i); ?>"><?php echo $i; ?></a>
             <?php endif; ?>
         <?php endfor; ?>
     </div>
@@ -120,6 +140,62 @@ ob_start();
     <?php else: ?>
         <div class="empty"><p>还没有上传任何文件。</p></div>
     <?php endif; ?>
+</div>
+
+<!-- 附件详情面板 -->
+<div class="modal-overlay" id="attachment-modal" style="display:none;">
+    <div class="modal" style="width:520px;">
+        <div class="modal-header">
+            <span class="card-title" id="att-modal-title">附件详情</span>
+            <button type="button" class="modal-close" onclick="wp_close_attachment()">×</button>
+        </div>
+        <div class="modal-body">
+            <div id="att-preview" style="text-align:center; margin-bottom:16px;"></div>
+            <table class="data-table">
+                <tbody>
+                    <tr><td style="width:100px; font-weight:600;">附件名称</td><td id="att-name">—</td></tr>
+                    <tr><td style="font-weight:600;">文件类型</td><td id="att-mime">—</td></tr>
+                    <tr><td style="font-weight:600;">文件大小</td><td id="att-size">—</td></tr>
+                    <tr><td style="font-weight:600;">上传时间</td><td id="att-time">—</td></tr>
+                </tbody>
+            </table>
+            <div class="form-group" style="margin-top:16px;">
+                <label>链接</label>
+                <div style="display:flex; gap:8px;">
+                    <input type="text" id="att-url" readonly value="" style="flex:1;">
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="wp_copy_att_url()">复制</button>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="wp_close_attachment()">关闭</button>
+            <button type="button" class="btn btn-danger" id="att-delete-btn" onclick="return false;">删除</button>
+        </div>
+    </div>
+</div>
+
+<!-- 新建文件夹面板 -->
+<div class="modal-overlay" id="folder-modal" style="display:none;">
+    <div class="modal" style="width:400px;">
+        <div class="modal-header">
+            <span class="card-title">新建文件夹</span>
+            <button type="button" class="modal-close" onclick="wp_close_folder()">×</button>
+        </div>
+        <form method="post" action="">
+            <div class="modal-body">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="action" value="create_folder">
+                <div class="form-group">
+                    <label>文件夹名称</label>
+                    <input type="text" name="folder_name" placeholder="例如：图片、压缩包" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="wp_close_folder()">取消</button>
+                <button type="submit" class="btn btn-primary">创建</button>
+            </div>
+        </form>
+    </div>
 </div>
 <?php
 $content = ob_get_clean();

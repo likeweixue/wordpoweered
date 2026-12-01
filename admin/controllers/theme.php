@@ -177,7 +177,14 @@ if ($currentTheme):
     $tab = $_GET['tab'] ?? 'about';
 ?>
 <div class="card">
-    <div class="theme-detail-head">
+    <div class="theme-tabs">
+        <a href="<?php echo url('admin/index.php?page=theme&theme=' . $currentTheme['slug'] . '&tab=about'); ?>" class="theme-tab <?php echo $tab === 'about' ? 'active' : ''; ?>">关于</a>
+        <a href="<?php echo url('admin/index.php?page=theme&theme=' . $currentTheme['slug'] . '&tab=ui'); ?>" class="theme-tab <?php echo $tab === 'ui' ? 'active' : ''; ?>">界面</a>
+        <a href="<?php echo url('admin/index.php?page=theme&theme=' . $currentTheme['slug'] . '&tab=color'); ?>" class="theme-tab <?php echo $tab === 'color' ? 'active' : ''; ?>">颜色</a>
+    </div>
+
+    <!-- 主题信息面板（标签页下方） -->
+    <div class="theme-detail-head" style="margin-bottom:20px;">
         <div class="theme-detail-info">
             <div class="theme-detail-name"><?php echo e($currentTheme['name']); ?> <span class="badge badge-gray">v<?php echo e($currentTheme['version']); ?></span>
                 <?php if ($activeTheme === $currentTheme['slug']): ?><span class="badge badge-green">已启用</span><?php endif; ?>
@@ -194,14 +201,6 @@ if ($currentTheme):
                 <?php endif; ?>
             </div>
         </div>
-    </div>
-</div>
-
-<div class="card">
-    <div class="theme-tabs">
-        <a href="<?php echo url('admin/index.php?page=theme&theme=' . $currentTheme['slug'] . '&tab=about'); ?>" class="theme-tab <?php echo $tab === 'about' ? 'active' : ''; ?>">关于</a>
-        <a href="<?php echo url('admin/index.php?page=theme&theme=' . $currentTheme['slug'] . '&tab=ui'); ?>" class="theme-tab <?php echo $tab === 'ui' ? 'active' : ''; ?>">界面</a>
-        <a href="<?php echo url('admin/index.php?page=theme&theme=' . $currentTheme['slug'] . '&tab=color'); ?>" class="theme-tab <?php echo $tab === 'color' ? 'active' : ''; ?>">颜色</a>
     </div>
 
     <?php if ($tab === 'about'): ?>

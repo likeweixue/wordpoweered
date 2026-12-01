@@ -35,7 +35,7 @@ class Post
         );
     }
 
-    public static function paginate(int $page = 1, int $perPage = 10, string $status = 'published', ?int $categoryId = null, ?string $search = null): array
+    public static function paginate(int $page = 1, int $perPage = 10, string $status = 'published', ?int $categoryId = null, ?string $search = null, array $filters = []): array
     {
         $where = [];
         $params = [];
@@ -51,6 +51,21 @@ class Post
             $where[] = '(p.title LIKE ? OR p.content LIKE ?)';
             $params[] = '%' . $search . '%';
             $params[] = '%' . $search . '%';
+        }
+        // 筛选：作者
+        if (!empty($filters['author_id'])) {
+            $where[] = 'p.author_id = ?';
+            $params[] = (int)$filters['author_id'];
+        }
+        // 筛选：标签
+        if (!empty($filters['tag_id'])) {
+            $where[] = 'p.id IN (SELECT post_id FROM post_tag WHERE tag_id = ?)';
+            $params[] = (int)$filters['tag_id'];
+        }
+        // 筛选：可见性（公开/私密，映射到 status）
+        if (!empty($filters['visibility'])) {
+            $where[] = 'p.status = ?';
+            $params[] = $filters['visibility'];
         }
         $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 

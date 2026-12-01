@@ -16,6 +16,10 @@ $status = $_GET['status'] ?? 'all';
 $search = trim($_GET['search'] ?? '');
 $pageNum = max(1, (int)($_GET['p'] ?? 1));
 $perPage = 20;
+$filterCategory = (int)($_GET['category'] ?? 0);
+$filterTag = (int)($_GET['tag'] ?? 0);
+$filterAuthor = (int)($_GET['author'] ?? 0);
+$filterVisibility = $_GET['visibility'] ?? '';
 
 // 处理操作
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -46,7 +50,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('admin/index.php?page=posts&status=' . urlencode($status));
 }
 
-$result = Post::paginate($pageNum, $perPage, $status, null, $search);
+$filters = [];
+if ($filterAuthor > 0) $filters['author_id'] = $filterAuthor;
+if ($filterTag > 0) $filters['tag_id'] = $filterTag;
+if ($filterVisibility !== '') $filters['visibility'] = $filterVisibility;
+
+$result = Post::paginate($pageNum, $perPage, $status, $filterCategory > 0 ? $filterCategory : null, $search, $filters);
 $posts = $result['items'];
 $total = $result['total'];
 $totalPages = max(1, (int)ceil($total / $perPage));
@@ -55,6 +64,11 @@ $totalPages = max(1, (int)ceil($total / $perPage));
 if (!Auth::isAdmin()) {
     $posts = array_filter($posts, fn($p) => (int)$p['author_id'] === Auth::id());
 }
+
+// 筛选用数据
+$allCategories = Category::all();
+$allTags = \App\Models\Tag::all();
+$allUsers = \App\Models\User::all();
 
 // 顶栏主操作按钮
 $topbarAction = '<a href="' . url('admin/index.php?page=post_edit') . '" class="btn btn-sm btn-primary">+ 写文章</a>';
@@ -73,6 +87,37 @@ ob_start();
                 <input type="text" name="search" value="<?php echo e($search); ?>" placeholder="搜索标题或内容..." class="search-input-sm">
                 <button type="submit" class="btn btn-sm btn-secondary search-btn-sm">搜索</button>
             </form>
+            <span style="flex:1;"></span>
+            <!-- 筛选器 -->
+            <form method="get" action="<?php echo url('admin/index.php'); ?>" style="display:flex; gap:6px; align-items:center;">
+                <input type="hidden" name="page" value="posts">
+                <input type="hidden" name="status" value="<?php echo e($status); ?>">
+                <select name="category" class="search-input-sm" style="width:auto;" onchange="this.form.submit()">
+                    <option value="0">全部分类</option>
+                    <?php foreach ($allCategories as $c): ?>
+                        <option value="<?php echo $c['id']; ?>" <?php echo $filterCategory === (int)$c['id'] ? 'selected' : ''; ?>><?php echo e($c['name']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <select name="tag" class="search-input-sm" style="width:auto;" onchange="this.form.submit()">
+                    <option value="0">全部标签</option>
+                    <?php foreach ($allTags as $t): ?>
+                        <option value="<?php echo $t['id']; ?>" <?php echo $filterTag === (int)$t['id'] ? 'selected' : ''; ?>><?php echo e($t['name']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <?php if (Auth::isAdmin()): ?>
+                <select name="author" class="search-input-sm" style="width:auto;" onchange="this.form.submit()">
+                    <option value="0">全部用户</option>
+                    <?php foreach ($allUsers as $u): ?>
+                        <option value="<?php echo $u['id']; ?>" <?php echo $filterAuthor === (int)$u['id'] ? 'selected' : ''; ?>><?php echo e($u['nickname'] ?? $u['username']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <?php endif; ?>
+                <select name="visibility" class="search-input-sm" style="width:auto;" onchange="this.form.submit()">
+                    <option value="">全部可见性</option>
+                    <option value="published" <?php echo $filterVisibility === 'published' ? 'selected' : ''; ?>>公开</option>
+                    <option value="draft" <?php echo $filterVisibility === 'draft' ? 'selected' : ''; ?>>私密</option>
+                </select>
+            </form>
         </div>
     </div>
 
@@ -80,6 +125,10 @@ ob_start();
     <form method="post" action="">
         <?php echo csrf_field(); ?>
         <input type="hidden" name="action" value="bulk_delete">
+        <div class="bulk-bar" id="bulk-bar" style="display:none;">
+            <span id="bulk-count">已选 0 项</span>
+            <button type="submit" onclick="return wp_confirm('确定删除所选文章吗？')" class="btn btn-sm btn-danger">批量删除</button>
+        </div>
         <div class="table-wrap">
             <table class="data-table">
                 <thead>
@@ -132,9 +181,6 @@ ob_start();
                 <?php endforeach; ?>
                 </tbody>
             </table>
-        </div>
-        <div style="margin-top:12px;">
-            <button type="submit" onclick="return wp_confirm('确定删除所选文章吗？')" class="btn btn-sm btn-danger">批量删除</button>
         </div>
     </form>
 
