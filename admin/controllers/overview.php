@@ -21,6 +21,7 @@ ob_start();
             <tr><td>站点地址</td><td><?php echo e(setting('site_url', '') ?: url()); ?></td></tr>
             <tr><td>当前主题</td><td><?php echo e(setting('theme', 'default')); ?></td></tr>
             <tr><td>时区</td><td><?php echo date_default_timezone_get(); ?></td></tr>
+            <tr><td>开源地址</td><td><a href="https://github.com/likeweixue/wordpoweered" target="_blank">https://github.com/likeweixue/wordpoweered</a></td></tr>
         </tbody>
     </table>
 </div>

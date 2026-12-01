@@ -41,9 +41,11 @@ $colorBg = setting('theme_' . $themeSlug . '_color_bg', '#f7f8fa');
                     <div class="nav-dropdown">
                         <a href="<?php echo e($item['url']); ?>"><?php echo e($item['title']); ?> ▾</a>
                         <div class="dropdown-menu">
-                            <?php foreach ($item['children'] as $child): ?>
-                                <a href="<?php echo e($child['url']); ?>" target="<?php echo e($child['target']); ?>"><?php echo e($child['title']); ?></a>
-                            <?php endforeach; ?>
+                            <div class="container">
+                                <?php foreach ($item['children'] as $child): ?>
+                                    <a href="<?php echo e($child['url']); ?>" target="<?php echo e($child['target']); ?>"><?php echo e($child['title']); ?></a>
+                                <?php endforeach; ?>
+                            </div>
                         </div>
                     </div>
                 <?php endif; ?>

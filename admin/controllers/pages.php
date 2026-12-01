@@ -42,7 +42,13 @@ ob_start();
             <tbody>
             <?php foreach ($pages as $p): ?>
                 <tr>
-                    <td><a href="<?php echo url('admin/index.php?page=page_edit&id=' . $p['id']); ?>"><?php echo e($p['title']); ?></a></td>
+                    <td><a href="<?php echo url('admin/index.php?page=page_edit&id=' . $p['id']); ?>"><?php echo e($p['title']); ?></a>
+                        <?php if ($p['status'] === 'published'): ?>
+                            <a href="<?php echo url('page/' . e($p['slug'])); ?>" target="_blank" class="title-arrow" title="查看前台页面">
+                                <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M14 4h6v6h-2V7.4l-8.3 8.3-1.4-1.4L16.6 6H14V4zM4 20h16v-2H4v2z"/></svg>
+                            </a>
+                        <?php endif; ?>
+                    </td>
                     <td><code><?php echo e($p['slug']); ?></code></td>
                     <td><?php echo $p['status'] === 'published' ? '<span class="badge badge-green">已发布</span>' : '<span class="badge badge-gray">草稿</span>'; ?></td>
                     <td><?php echo e($p['updated_at']); ?></td>

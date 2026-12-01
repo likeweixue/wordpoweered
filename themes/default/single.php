@@ -26,8 +26,9 @@ if (preg_match_all('/<h([1-4])[^>]*>(.*?)<\/h\1>/is', $renderedContent, $matches
         <div class="post-list">
             <article class="single-post">
                 <?php if ($post['cover']): ?>
+                    <?php $coverUrl = preg_match('#^https?://#i', $post['cover']) ? $post['cover'] : url($post['cover']); ?>
                     <div class="single-cover">
-                        <img src="<?php echo url($post['cover']); ?>" alt="<?php echo e($post['title']); ?>">
+                        <img src="<?php echo e($coverUrl); ?>" alt="<?php echo e($post['title']); ?>">
                     </div>
                 <?php endif; ?>
 

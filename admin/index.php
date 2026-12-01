@@ -60,7 +60,6 @@ $allowedPages = [
     'dashboard' => true,
     'posts' => true,
     'post_edit' => true,
-    'overview' => true,
 ];
 
 // author：可上传附件、管理评论
@@ -72,7 +71,7 @@ if ($role === 'author') {
 
 // editor / admin：内容、外观、系统全部权限
 if ($isAdmin) {
-    foreach (['says', 'categories', 'tags', 'pages', 'page_edit', 'comments', 'media', 'theme', 'menus', 'settings'] as $p) {
+    foreach (['says', 'categories', 'tags', 'pages', 'page_edit', 'comments', 'media', 'theme', 'menus', 'settings', 'overview'] as $p) {
         $allowedPages[$p] = true;
     }
 }
@@ -84,8 +83,8 @@ if (Auth::isSuperAdmin()) {
 
 // 按角色过滤导航菜单
 $roleNavMap = [
-    'subscriber' => ['dashboard', 'posts', 'overview'],
-    'author'     => ['dashboard', 'posts', 'says', 'media', 'comments', 'overview'],
+    'subscriber' => ['dashboard', 'posts'],
+    'author'     => ['dashboard', 'posts', 'says', 'media', 'comments'],
     'editor'     => ['dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'overview'],
     'admin'      => ['dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'users', 'backup', 'overview'],
 ];

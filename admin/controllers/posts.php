@@ -149,6 +149,11 @@ ob_start();
                         <td>
                             <a href="<?php echo url('admin/index.php?page=post_edit&id=' . $p['id']); ?>"><?php echo e($p['title']); ?></a>
                             <?php if ($p['cover']): ?><span style="color:#f6821f; font-size:12px;">🖼</span><?php endif; ?>
+                            <?php if ($p['status'] === 'published'): ?>
+                                <a href="<?php echo url('article/' . e($p['slug'])); ?>" target="_blank" class="title-arrow" title="查看前台页面">
+                                    <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M14 4h6v6h-2V7.4l-8.3 8.3-1.4-1.4L16.6 6H14V4zM4 20h16v-2H4v2z"/></svg>
+                                </a>
+                            <?php endif; ?>
                         </td>
                         <td><?php echo e($p['category_name'] ?? '—'); ?></td>
                         <td><?php echo $p['status'] === 'published' ? '<span class="badge badge-green">已发布</span>' : '<span class="badge badge-gray">草稿</span>'; ?></td>

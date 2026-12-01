@@ -73,6 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 'install') {
             $menuId = (int)$pdo->lastInsertId();
             $stmt = $pdo->prepare('INSERT INTO menu_items (menu_id, parent_id, title, url, type, target, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)');
             $stmt->execute([$menuId, 0, '首页', '/', 'custom', '_self', 0]);
+            $stmt->execute([$menuId, 0, '说说', '/says', 'custom', '_self', 1]);
 
             // 默认设置
             $settings = [

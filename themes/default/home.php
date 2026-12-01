@@ -52,7 +52,7 @@ $isFullUrl = function ($u) { return (bool)preg_match('#^https?://#i', $u); };
 
 <main class="container">
     <div class="post-grid">
-        <div class="post-list">
+        <div class="post-list post-list-cols-<?php echo (int)(setting('theme_' . ($themeSlug ?? 'default') . '_posts_per_row', '1')); ?>">
             <?php if ($posts): ?>
                 <?php foreach ($posts as $post): ?>
                     <article class="post-card">

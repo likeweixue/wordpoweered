@@ -627,6 +627,14 @@ input.editor-title-input::placeholder { color: #c0c0c0; }
 .dropdown-item.danger { color: #dc2626; }
 .dropdown-item.danger:hover { background: #fef2f2; color: #dc2626; }
 
+/* 标题旁箭头（跳转前台） */
+.title-arrow {
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-left: 6px; color: #bbb; vertical-align: middle;
+    transition: color .15s; text-decoration: none;
+}
+.title-arrow:hover { color: var(--cf-primary); text-decoration: none; }
+
 /* 批量操作栏 */
 .bulk-bar {
     display: flex; align-items: center; gap: 12px;

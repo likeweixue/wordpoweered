@@ -22,6 +22,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'show_cover' => isset($_POST['show_cover']) ? '1' : '0',
                 'comment_auto_approve' => isset($_POST['comment_auto_approve']) ? '1' : '0',
             ]);
+        } elseif ($tab === 'mail') {
+            Setting::save([
+                'mail_host' => trim($_POST['mail_host'] ?? ''),
+                'mail_port' => trim($_POST['mail_port'] ?? '587'),
+                'mail_username' => trim($_POST['mail_username'] ?? ''),
+                'mail_password' => trim($_POST['mail_password'] ?? ''),
+                'mail_from' => trim($_POST['mail_from'] ?? ''),
+                'mail_encryption' => $_POST['mail_encryption'] ?? 'tls',
+                'mail_enabled' => isset($_POST['mail_enabled']) ? '1' : '0',
+            ]);
         } else {
             Setting::save([
                 'site_name' => trim($_POST['site_name'] ?? ''),
@@ -45,9 +55,57 @@ ob_start();
     <div class="theme-tabs" style="margin-bottom:20px;">
         <a href="<?php echo url('admin/index.php?page=settings&tab=site'); ?>" class="theme-tab <?php echo $tab === 'site' ? 'active' : ''; ?>">站点设置</a>
         <a href="<?php echo url('admin/index.php?page=settings&tab=article'); ?>" class="theme-tab <?php echo $tab === 'article' ? 'active' : ''; ?>">文章设置</a>
+        <a href="<?php echo url('admin/index.php?page=settings&tab=mail'); ?>" class="theme-tab <?php echo $tab === 'mail' ? 'active' : ''; ?>">邮箱设置</a>
     </div>
 
-    <?php if ($tab === 'article'): ?>
+    <?php if ($tab === 'mail'): ?>
+    <!-- 邮箱设置 -->
+    <form method="post" action="">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="tab" value="mail">
+        <div class="form-group">
+            <label class="checkbox">
+                <input type="checkbox" name="mail_enabled" value="1" <?php echo setting('mail_enabled', '0') === '1' ? 'checked' : ''; ?>>
+                启用邮件发送（SMTP）
+            </label>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>SMTP 服务器</label>
+                <input type="text" name="mail_host" value="<?php echo e(setting('mail_host', '')); ?>" placeholder="例如：smtp.qq.com">
+            </div>
+            <div class="form-group">
+                <label>端口</label>
+                <input type="number" name="mail_port" value="<?php echo e(setting('mail_port', '587')); ?>" placeholder="587">
+            </div>
+            <div class="form-group">
+                <label>加密方式</label>
+                <select name="mail_encryption">
+                    <?php $enc = setting('mail_encryption', 'tls'); ?>
+                    <option value="tls" <?php echo $enc === 'tls' ? 'selected' : ''; ?>>TLS</option>
+                    <option value="ssl" <?php echo $enc === 'ssl' ? 'selected' : ''; ?>>SSL</option>
+                    <option value="none" <?php echo $enc === 'none' ? 'selected' : ''; ?>>无</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>发件邮箱账号</label>
+                <input type="text" name="mail_username" value="<?php echo e(setting('mail_username', '')); ?>" placeholder="例如：your@qq.com">
+            </div>
+            <div class="form-group">
+                <label>授权码 / 密码</label>
+                <input type="password" name="mail_password" value="<?php echo e(setting('mail_password', '')); ?>" placeholder="SMTP 授权码">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>发件人地址（可选，默认同账号）</label>
+            <input type="text" name="mail_from" value="<?php echo e(setting('mail_from', '')); ?>" placeholder="发件人邮箱">
+        </div>
+        <p class="hint">QQ 邮箱等需在邮箱设置中开启 SMTP 并获取授权码。</p>
+        <button type="submit" class="btn btn-primary">保存邮箱设置</button>
+    </form>
+    <?php elseif ($tab === 'article'): ?>
     <!-- 文章设置 -->
     <form method="post" action="">
         <?php echo csrf_field(); ?>

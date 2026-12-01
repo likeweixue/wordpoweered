@@ -77,6 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'theme_' . $slug . '_carousel_subtitle_size' => (string)(int)($_POST['carousel_subtitle_size'] ?? 18),
                 'theme_' . $slug . '_carousel_title' => trim($_POST['carousel_title'] ?? ''),
                 'theme_' . $slug . '_carousel_subtitle' => trim($_POST['carousel_subtitle'] ?? ''),
+                'theme_' . $slug . '_posts_per_row' => (string)(int)($_POST['posts_per_row'] ?? 1),
                 'theme_' . $slug . '_footer_show' => isset($_POST['ui_footer_show']) ? '1' : '0',
                 'theme_' . $slug . '_footer_desc' => trim($_POST['ui_footer_desc'] ?? ''),
                 'theme_' . $slug . '_footer_copyright' => trim($_POST['ui_footer_copyright'] ?? ''),
@@ -326,6 +327,19 @@ if ($currentTheme):
                 <label>轮播图副标题（小字）</label>
                 <input type="text" name="carousel_subtitle" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_carousel_subtitle', '')); ?>" placeholder="例如：未来无所不能">
             </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid #eee; margin:20px 0;">
+
+        <h3 style="margin-bottom:14px;">文章列表布局</h3>
+        <div class="form-group">
+            <label>一行显示几篇文章（1-6）</label>
+            <select name="posts_per_row">
+                <?php $ppr = setting('theme_' . $currentTheme['slug'] . '_posts_per_row', '1'); ?>
+                <?php for ($ri = 1; $ri <= 6; $ri++): ?>
+                    <option value="<?php echo $ri; ?>" <?php echo $ppr === (string)$ri ? 'selected' : ''; ?>><?php echo $ri; ?> 篇</option>
+                <?php endfor; ?>
+            </select>
         </div>
 
         <hr style="border:none; border-top:1px solid #eee; margin:20px 0;">
