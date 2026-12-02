@@ -55,8 +55,9 @@ $isFullUrl = function ($u) { return (bool)preg_match('#^https?://#i', $u); };
         <div class="post-list post-list-cols-<?php echo (int)(setting('theme_' . ($themeSlug ?? 'default') . '_posts_per_row', '1')); ?>">
             <?php if ($posts): ?>
                 <?php foreach ($posts as $post): ?>
-                    <article class="post-card">
-                        <?php if ($post['cover'] && setting('show_cover', '1') === '1'): ?>
+                    <?php $hasCover = ($post['cover'] && setting('show_cover', '1') === '1'); ?>
+                    <article class="post-card<?php echo $hasCover ? ' has-cover' : ''; ?>">
+                        <?php if ($hasCover): ?>
                             <?php $coverUrl = preg_match('#^https?://#i', $post['cover']) ? $post['cover'] : url($post['cover']); ?>
                             <a href="<?php echo url('article/' . $post['slug']); ?>" class="post-cover">
                                 <img src="<?php echo e($coverUrl); ?>" alt="<?php echo e($post['title']); ?>">

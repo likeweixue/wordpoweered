@@ -92,6 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'theme_' . $slug . '_color_header' => $_POST['color_header'] ?? '#ffffff',
                 'theme_' . $slug . '_color_footer' => $_POST['color_footer'] ?? '#ffffff',
                 'theme_' . $slug . '_color_bg' => $_POST['color_bg'] ?? '#f7f8fa',
+                'theme_' . $slug . '_gray_mode' => isset($_POST['gray_mode']) ? '1' : '0',
             ]);
             flash('success', '颜色设置已保存。');
             redirect('admin/index.php?page=theme&theme=' . urlencode($slug) . '&tab=color');
@@ -240,6 +241,13 @@ if ($currentTheme):
                 <label>页面背景色</label>
                 <input type="color" name="color_bg" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_color_bg', '#f7f8fa')); ?>" style="height:40px; padding:4px;">
             </div>
+        </div>
+        <div class="form-group">
+            <label>全局灰色（纪念模式）</label>
+            <label class="checkbox" style="margin-top:8px;">
+                <input type="checkbox" name="gray_mode" value="1" <?php echo setting('theme_' . $currentTheme['slug'] . '_gray_mode', '0') === '1' ? 'checked' : ''; ?>>
+                开启后全站变灰（用于纪念等场景）
+            </label>
         </div>
         <p class="hint">默认顶栏/底栏为白色，页面背景为浅灰。设置后前台自动生效。</p>
         <button type="submit" class="btn btn-primary">保存颜色</button>

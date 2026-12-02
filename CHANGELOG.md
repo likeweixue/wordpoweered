@@ -5,6 +5,27 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.7.0] - 2026-12-02
+
+### 修复（Fixed）
+
+**布局重大修复**
+- 修复轮播图被压缩成矮条的问题：`body` 的 flex 布局会把 `.carousel`（flex 子项）压缩到内容高度，现已加 `flex-shrink: 0` 并去掉 body 的 `height: 100%`
+- 修复文章内容区「宽度随字数变化」的问题：`.container`/`.post-grid`/`.post-list` 缺少 `width: 100%`，导致收缩到内容宽度（shrink-to-fit），现已补全
+- 修复菜单「说说」双重编码乱码（数据库 title 存成 è¯´è¯´）
+
+**封面优化**
+- 文章详情页封面改为全宽 banner，高度跟随轮播图设置（`carousel_height`）
+- 单列文章封面固定高度，避免 16:9 比例撑得过大
+
+**兼容性**
+- 移除 `inset`、`:has()`、`aspect-ratio` 等较新 CSS 特性，改用 `top/left/right/bottom`、显式 class、固定高度，兼容旧浏览器
+- CSS/JS 引入加 `?v=版本号` 参数，解决浏览器缓存导致的样式不更新
+
+### 变更（Changed）
+- 无目录时不渲染文章详情页的侧边栏（消除空占位）
+- 容器最大宽度 1100px → 1200px
+
 ## [1.6.0] - 2026-12-02
 
 ### 新增（Added）

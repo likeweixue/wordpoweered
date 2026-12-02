@@ -7,7 +7,7 @@
 [![PHP](https://img.shields.io/badge/PHP-%E2%89%A58.0-777BB4?logo=php&logoColor=white)](https://www.php.net/)
 [![MySQL](https://img.shields.io/badge/MySQL-%E2%89%A58.0-4479A1?logo=mysql&logoColor=white)](https://www.mysql.com/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.0.0-orange.svg)](https://github.com/likeweixue/wordpoweered/releases)
+[![Release](https://img.shields.io/badge/Release-v1.6.0-orange.svg)](https://github.com/likeweixue/wordpowered/releases)
 
 风格类似 WordPress，采用 **PHP 8.0+ / MySQL 8.0+** 技术栈，零外部依赖（无 Composer），开箱即用。
 
@@ -61,8 +61,8 @@
 
 ```bash
 # 克隆项目
-git clone https://github.com/likeweixue/wordpoweered.git
-cd wordpoweered
+git clone https://github.com/likeweixue/wordpowered.git
+cd wordpowered
 
 # 启动（首次会自动构建镜像、拉取 MySQL）
 docker compose up -d

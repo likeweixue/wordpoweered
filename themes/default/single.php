@@ -21,17 +21,23 @@ if (preg_match_all('/<h([1-4])[^>]*>(.*?)<\/h\1>/is', $renderedContent, $matches
     }
 }
 ?>
+<?php
+// 全宽封面 banner（页面最顶部，高度与首页轮播图一致）
+$coverUrl = null;
+if ($post['cover']) {
+    $coverUrl = preg_match('#^https?://#i', $post['cover']) ? $post['cover'] : url($post['cover']);
+}
+$heroHeight = (int)setting('theme_' . setting('theme', 'default') . '_carousel_height', '400');
+?>
+<?php if ($coverUrl): ?>
+<div class="single-hero-cover" style="height:<?php echo $heroHeight; ?>px;">
+    <img src="<?php echo e($coverUrl); ?>" alt="<?php echo e($post['title']); ?>">
+</div>
+<?php endif; ?>
 <main class="container">
     <div class="post-grid">
         <div class="post-list">
             <article class="single-post">
-                <?php if ($post['cover']): ?>
-                    <?php $coverUrl = preg_match('#^https?://#i', $post['cover']) ? $post['cover'] : url($post['cover']); ?>
-                    <div class="single-cover">
-                        <img src="<?php echo e($coverUrl); ?>" alt="<?php echo e($post['title']); ?>">
-                    </div>
-                <?php endif; ?>
-
                 <h1 class="single-title"><?php echo e($post['title']); ?></h1>
                 <div class="single-meta">
                     <?php if ($post['category_name']): ?>
@@ -102,19 +108,19 @@ if (preg_match_all('/<h([1-4])[^>]*>(.*?)<\/h\1>/is', $renderedContent, $matches
             <?php endif; ?>
         </div>
 
+        <?php if ($toc): ?>
         <aside class="sidebar toc-sidebar">
-            <?php if ($toc): ?>
-                <div class="widget">
-                    <h3 class="widget-title">文章目录</h3>
-                    <ul class="widget-list toc-list">
-                        <?php foreach ($toc as $item): ?>
-                            <li class="toc-lv<?php echo $item['level']; ?>">
-                                <a href="#<?php echo $item['id']; ?>"><?php echo e($item['text']); ?></a>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-            <?php endif; ?>
+            <div class="widget">
+                <h3 class="widget-title">文章目录</h3>
+                <ul class="widget-list toc-list">
+                    <?php foreach ($toc as $item): ?>
+                        <li class="toc-lv<?php echo $item['level']; ?>">
+                            <a href="#<?php echo $item['id']; ?>"><?php echo e($item['text']); ?></a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
         </aside>
+        <?php endif; ?>
     </div>
 </main>

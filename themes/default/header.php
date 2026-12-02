@@ -9,6 +9,7 @@ $themeSlug = setting('theme', 'default');
 $colorHeader = setting('theme_' . $themeSlug . '_color_header', '#ffffff');
 $colorFooter = setting('theme_' . $themeSlug . '_color_footer', '#ffffff');
 $colorBg = setting('theme_' . $themeSlug . '_color_bg', '#f7f8fa');
+$grayMode = setting('theme_' . $themeSlug . '_gray_mode', '0') === '1';
 ?>
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -17,13 +18,16 @@ $colorBg = setting('theme_' . $themeSlug . '_color_bg', '#f7f8fa');
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?php echo e($pageTitle ?? $currentSiteName); ?> - <?php echo e($currentSiteName); ?></title>
 <meta name="description" content="<?php echo e(setting('site_description', '')); ?>">
-<link rel="stylesheet" href="<?php echo url('themes/default/style.css'); ?>">
+<link rel="stylesheet" href="<?php echo url('themes/default/style.css'); ?>?v=<?php echo config('app.version', '1.6.0'); ?>">
 <style>
     :root {
         --header-bg: <?php echo e($colorHeader); ?>;
         --footer-bg: <?php echo e($colorFooter); ?>;
         --bg: <?php echo e($colorBg); ?>;
     }
+    <?php if ($grayMode): ?>
+    html { filter: grayscale(100%); -webkit-filter: grayscale(100%); }
+    <?php endif; ?>
 </style>
 </head>
 <body>

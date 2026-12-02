@@ -35,6 +35,6 @@ if (!$footerShow) {
         </div>
     </div>
 </footer>
-<script src="<?php echo url('themes/default/script.js'); ?>"></script>
+<script src="<?php echo url('themes/default/script.js'); ?>?v=<?php echo config('app.version', '1.6.0'); ?>"></script>
 </body>
 </html>
