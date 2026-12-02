@@ -396,10 +396,25 @@ $isNew = $post === null;
             </div>
             <div class="form-group">
                 <label>封面图</label>
-                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                    <label for="cover-file-input" class="btn btn-sm btn-secondary" style="cursor:pointer;">上传图片</label>
-                    <input type="text" id="cover-url-input" placeholder="或粘贴图床链接 (https://...)" style="flex:1; min-width:180px;">
-                    <button type="button" class="btn btn-sm btn-secondary" onclick="wp_apply_cover_url()">使用链接</button>
+                <div class="upload-zone" onclick="wp_toggle_upload_panel('cover')">
+                    <span class="upload-zone-plus">+</span>
+                    <span class="upload-zone-text">选择封面图</span>
+                </div>
+                <!-- 上传面板 -->
+                <div class="upload-panel" id="upload-panel-cover" style="display:none;">
+                    <label for="cover-file-input" class="upload-option" style="cursor:pointer;">
+                        <svg class="upload-option-icon" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 16V4m0 0L7 9m5-5l5 5M5 20h14"/></svg> 上传
+                    </label>
+                    <button type="button" class="upload-option" onclick="wp_open_attachment_library('cover')">
+                        <svg class="upload-option-icon" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 4h18v16H3V4zm2 2v12h14V6H5zm2 9l3-4 2 2 3-4 3 5H7z"/></svg> 附件库
+                    </button>
+                    <button type="button" class="upload-option" onclick="wp_show_link_input('cover')">
+                        <svg class="upload-option-icon" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M10.6 13.4a4 4 0 0 0 5.7 0l3-3a4 4 0 1 0-5.7-5.7l-1.5 1.5a4 4 0 0 0 0 5.7m-2.6 2.6a4 4 0 0 1-5.7 0l-3-3a4 4 0 1 1 5.7-5.7l1.5 1.5a4 4 0 0 0 0-5.7"/></svg> 链接
+                    </button>
+                    <div class="upload-link-row" id="upload-link-row-cover" style="display:none;">
+                        <input type="text" id="cover-url-input" placeholder="粘贴图片链接 (https://...)" style="flex:1;">
+                        <button type="button" class="btn btn-sm btn-primary" onclick="wp_apply_cover_url()">确定</button>
+                    </div>
                 </div>
                 <span class="hint" id="cover-file-name" style="margin-left:0;"></span>
                 <?php if (!empty($post['cover'])): ?>

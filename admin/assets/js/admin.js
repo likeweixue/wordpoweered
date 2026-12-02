@@ -1159,3 +1159,35 @@ document.addEventListener('click', function (e) {
         e.target.style.display = 'none';
     }
 });
+
+// ===== 编辑资料弹窗 =====
+function wp_open_edit_profile() {
+    var modal = document.getElementById('edit-profile-modal');
+    if (modal) modal.style.display = 'flex';
+}
+function wp_close_edit_profile() {
+    var modal = document.getElementById('edit-profile-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+// ===== 统一上传组件（上传/附件库/链接） =====
+function wp_toggle_upload_panel(name) {
+    var panel = document.getElementById('upload-panel-' + name);
+    if (panel) {
+        var showing = panel.style.display === 'block';
+        panel.style.display = showing ? 'none' : 'block';
+    }
+}
+function wp_show_link_input(name) {
+    var row = document.getElementById('upload-link-row-' + name);
+    if (row) {
+        row.style.display = 'flex';
+        var input = row.querySelector('input');
+        if (input) input.focus();
+    }
+}
+function wp_open_attachment_library(name) {
+    // 打开媒体库（新窗口），同时显示链接输入框便于粘贴图片地址
+    window.open('admin/index.php?page=media', '_blank');
+    wp_show_link_input(name);
+}

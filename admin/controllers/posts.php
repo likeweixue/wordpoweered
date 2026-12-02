@@ -55,15 +55,15 @@ if ($filterAuthor > 0) $filters['author_id'] = $filterAuthor;
 if ($filterTag > 0) $filters['tag_id'] = $filterTag;
 if ($filterVisibility !== '') $filters['visibility'] = $filterVisibility;
 
+// 个人中心态（self=1）或非管理员：只看自己的文章
+if ((($_GET['self'] ?? '') === '1') || !Auth::isAdmin()) {
+    $filters['author_id'] = Auth::id();
+}
+
 $result = Post::paginate($pageNum, $perPage, $status, $filterCategory > 0 ? $filterCategory : null, $search, $filters);
 $posts = $result['items'];
 $total = $result['total'];
 $totalPages = max(1, (int)ceil($total / $perPage));
-
-// 非管理员只看自己的文章
-if (!Auth::isAdmin()) {
-    $posts = array_filter($posts, fn($p) => (int)$p['author_id'] === Auth::id());
-}
 
 // 筛选用数据
 $allCategories = Category::all();
@@ -77,7 +77,7 @@ ob_start();
 ?>
 <div class="card">
     <div class="card-header">
-        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:nowrap; overflow:hidden; min-width:0;">
             <a href="<?php echo url('admin/index.php?page=posts'); ?>" class="btn btn-sm <?php echo $status === 'all' ? 'btn-primary' : 'btn-secondary'; ?>">全部</a>
             <a href="<?php echo url('admin/index.php?page=posts&status=published'); ?>" class="btn btn-sm <?php echo $status === 'published' ? 'btn-primary' : 'btn-secondary'; ?>">已发布</a>
             <a href="<?php echo url('admin/index.php?page=posts&status=draft'); ?>" class="btn btn-sm <?php echo $status === 'draft' ? 'btn-primary' : 'btn-secondary'; ?>">草稿</a>

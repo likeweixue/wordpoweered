@@ -23,6 +23,7 @@ function admin_icon(string $name): string
         'people'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3 0-6 1.5-6 4.5V19h12v-1.5C15 14.5 12 13 9 13zm7-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c.5 0 1 .1 1.5.2 1 .3 1.8.8 2.5 1.4.3-.5.5-1.1.5-1.6 0-2.6-2.5-4-5.5-4 .6 0 1 .4 1 1s-.4 1-1 1c.3 0 .6.1.9.2.2.4.3.8.3 1.3.1.3.2.5.2.8.2-.1.4-.3.6-.3z"/></svg>',
         'database' => '<svg viewBox="0 0 24 24" width="18" height="18"><ellipse fill="currentColor" cx="12" cy="5" rx="8" ry="3"/><path fill="currentColor" d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5c0 1.7-3.6 3-8 3s-8-1.3-8-3zm0 9v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7c0 1.7-3.6 3-8 3s-8-1.3-8-3z"/></svg>',
         'logout'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M5 3h9v2H5v14h9v2H5V3zm12 5l-1.4 1.4L18.2 12H9v2h9.2l-2.6 2.6L17 18l5-5-5-5z"/></svg>',
+        'gear'     => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 4l-1.6-1.3.4-2-2-.7-.9 1.8a7 7 0 0 0-1.7-1l.2-2-2-.7-1 1.8a7 7 0 0 0-1.9 0l-1-1.8-2 .7.2 2a7 7 0 0 0-1.7 1l-.9-1.8-2 .7.4 2L3 12l1.6 1.3-.4 2 2 .7.9-1.8a7 7 0 0 0 1.7 1l-.2 2 2 .7 1-1.8a7 7 0 0 0 1.9 0l1 1.8 2-.7-.2-2a7 7 0 0 0 1.7-1l.9 1.8 2-.7-.4-2L21 12z"/></svg>',
     ];
     return $icons[$name] ?? $icons['file'];
 }
@@ -47,10 +48,31 @@ function admin_icon(string $name): string
         </div>
 
         <nav class="sidebar-nav">
-            <?php foreach ($nav as $group => $items): ?>
+            <?php
+            // 个人中心态：显示「我的」「仪表盘」「文章」；其他页显示完整菜单
+            $renderNav = $nav;
+            if (!empty($selfMode)) {
+                $simpleKeys = ['profile', 'dashboard', 'posts'];
+                $filtered = [];
+                foreach ($nav as $group => $items) {
+                    $kept = array_filter($items, fn($k) => in_array($k, $simpleKeys, true), ARRAY_FILTER_USE_KEY);
+                    if ($kept) {
+                        $filtered[$group] = $kept;
+                    }
+                }
+                $renderNav = $filtered;
+            }
+            foreach ($renderNav as $group => $items): ?>
                 <div class="nav-group"><?php echo e($group); ?></div>
                 <?php foreach ($items as $key => $item): ?>
-                    <a href="<?php echo url('admin/index.php?page=' . $key); ?>"
+                    <?php
+                    // 个人中心态下，仪表盘/文章链接加 self=1（只看自己的数据）
+                    $link = 'admin/index.php?page=' . $key;
+                    if (!empty($selfMode) && in_array($key, ['dashboard', 'posts'], true)) {
+                        $link .= '&self=1';
+                    }
+                    ?>
+                    <a href="<?php echo url($link); ?>"
                        class="nav-item <?php echo ($activePage === $key) ? 'active' : ''; ?>">
                         <span class="nav-icon"><?php echo admin_icon($item[1]); ?></span>
                         <span><?php echo e($item[0]); ?></span>
@@ -68,6 +90,9 @@ function admin_icon(string $name): string
                         <span class="user-role"><?php echo e(\App\Core\Auth::user()['role'] ?? ''); ?></span>
                     </span>
                 </span>
+                <?php if (!empty($isAdmin)): ?>
+                    <a href="<?php echo url('admin/index.php?page=dashboard'); ?>" class="logout-btn" title="进入后台管理" style="color:#f6821f;"><?php echo admin_icon('gear'); ?></a>
+                <?php endif; ?>
                 <a href="<?php echo url('admin/logout.php'); ?>" class="logout-btn" title="退出登录"><?php echo admin_icon('logout'); ?></a>
             </div>
         </div>

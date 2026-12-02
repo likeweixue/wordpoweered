@@ -29,12 +29,14 @@ class Auth
     public static function login(array $user): void
     {
         $_SESSION['user'] = [
-            'id'       => (int)$user['id'],
-            'username' => $user['username'],
-            'nickname' => $user['nickname'] ?? $user['username'],
-            'email'    => $user['email'] ?? '',
-            'role'     => $user['role'] ?? 'subscriber',
-            'avatar'   => $user['avatar'] ?? '',
+            'id'         => (int)$user['id'],
+            'username'   => $user['username'],
+            'nickname'   => $user['nickname'] ?? $user['username'],
+            'email'      => $user['email'] ?? '',
+            'role'       => $user['role'] ?? 'subscriber',
+            'avatar'     => $user['avatar'] ?? '',
+            'bio'        => $user['bio'] ?? '',
+            'created_at' => $user['created_at'] ?? '',
         ];
         session_regenerate_id(true);
     }

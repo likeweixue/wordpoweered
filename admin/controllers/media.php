@@ -70,6 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
 $pageNum = max(1, (int)($_GET['p'] ?? 1));
 $folderId = (int)($_GET['folder'] ?? 0);
+$view = $_GET['view'] ?? 'grid'; // grid 网格 / list 列表
 $result = Attachment::paginate($pageNum, 24, $folderId);
 $attachments = $result['items'];
 $total = $result['total'];
@@ -98,14 +99,42 @@ ob_start();
     <div class="card-header">
         <span class="card-title">媒体库（<?php echo $total; ?>）</span>
         <div style="display:flex; gap:8px; align-items:center;">
-            <a href="<?php echo url('admin/index.php?page=media'); ?>" class="btn btn-sm <?php echo $folderId === 0 ? 'btn-primary' : 'btn-secondary'; ?>">全部</a>
+            <a href="<?php echo url('admin/index.php?page=media&folder=' . $folderId); ?>" class="btn btn-sm <?php echo $folderId === 0 ? 'btn-primary' : 'btn-secondary'; ?>">全部</a>
             <?php foreach ($folders as $f): ?>
                 <a href="<?php echo url('admin/index.php?page=media&folder=' . $f['id']); ?>" class="btn btn-sm <?php echo $folderId === (int)$f['id'] ? 'btn-primary' : 'btn-secondary'; ?>"><?php echo e($f['name']); ?></a>
             <?php endforeach; ?>
             <button type="button" class="btn btn-sm btn-secondary" onclick="wp_create_folder()">+ 新建文件夹</button>
+            <span style="width:1px; height:20px; background:#d9d9d9; display:inline-block;"></span>
+            <a href="<?php echo url('admin/index.php?page=media&folder=' . $folderId . '&view=grid'); ?>" class="btn btn-sm <?php echo $view === 'grid' ? 'btn-primary' : 'btn-secondary'; ?>" title="网格视图">▦</a>
+            <a href="<?php echo url('admin/index.php?page=media&folder=' . $folderId . '&view=list'); ?>" class="btn btn-sm <?php echo $view === 'list' ? 'btn-primary' : 'btn-secondary'; ?>" title="列表视图">☰</a>
         </div>
     </div>
     <?php if ($attachments): ?>
+    <?php if ($view === 'list'): ?>
+    <table class="data-table media-table">
+        <thead>
+            <tr><th style="width:60px;">预览</th><th>文件名</th><th>类型</th><th>大小</th><th>上传时间</th><th style="width:80px;">操作</th></tr>
+        </thead>
+        <tbody>
+            <?php foreach ($attachments as $att): ?>
+            <tr>
+                <td>
+                    <?php if (is_image($att['path'])): ?>
+                        <img src="<?php echo url($att['path']); ?>" style="width:44px; height:44px; object-fit:cover; border-radius:3px;">
+                    <?php else: ?>
+                        <span class="file-icon">📄</span>
+                    <?php endif; ?>
+                </td>
+                <td><a href="javascript:;" onclick="wp_view_attachment(<?php echo $att['id']; ?>, '<?php echo e(addslashes($att['filename'])); ?>', '<?php echo e($att['mime']); ?>', '<?php echo (int)$att['size']; ?>', '<?php echo e($att['created_at']); ?>', '<?php echo url($att['path']); ?>')"><?php echo e($att['filename']); ?></a></td>
+                <td><?php echo e($att['mime'] ?: '—'); ?></td>
+                <td><?php echo format_bytes((int)$att['size']); ?></td>
+                <td><?php echo e(date('Y-m-d H:i', strtotime($att['created_at']))); ?></td>
+                <td><a href="javascript:;" onclick="wp_view_attachment(<?php echo $att['id']; ?>, '<?php echo e(addslashes($att['filename'])); ?>', '<?php echo e($att['mime']); ?>', '<?php echo (int)$att['size']; ?>', '<?php echo e($att['created_at']); ?>', '<?php echo url($att['path']); ?>')" class="btn btn-sm btn-secondary">详情</a></td>
+            </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+    <?php else: ?>
     <div class="media-grid">
         <?php foreach ($attachments as $att): ?>
             <div class="media-item" onclick="wp_view_attachment(<?php echo $att['id']; ?>, '<?php echo e(addslashes($att['filename'])); ?>', '<?php echo e($att['mime']); ?>', '<?php echo (int)$att['size']; ?>', '<?php echo e($att['created_at']); ?>', '<?php echo url($att['path']); ?>')">
@@ -124,6 +153,7 @@ ob_start();
             </div>
         <?php endforeach; ?>
     </div>
+    <?php endif; ?>
 
     <?php if ($totalPages > 1): ?>
     <div class="pagination">

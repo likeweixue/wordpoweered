@@ -56,14 +56,12 @@ $grayMode = setting('theme_' . $themeSlug . '_gray_mode', '0') === '1';
             <?php endforeach; ?>
         </nav>
         <div class="header-actions">
-            <form action="<?php echo url('search'); ?>" method="get" class="search-box" id="search-box">
-                <input type="text" name="q" placeholder="搜索..." value="<?php echo e($_GET['q'] ?? ''); ?>">
-                <button type="button" class="search-icon-btn" onclick="toggleSearch()" aria-label="搜索">
-                    <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 5 1.5-1.5-5-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
-                </button>
-            </form>
+            <button type="button" class="search-icon-btn" onclick="toggleSearchPanel()" aria-label="搜索">
+                <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 5 1.5-1.5-5-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+            </button>
             <button type="button" class="theme-toggle" onclick="toggleDarkMode()" title="暗色/明亮切换">
-                <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
+                <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M21.64 13a1 1 0 0 0-1.05-.14 8.05 8.05 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05z"/></svg>
+                <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 1.5a1 1 0 0 1 1 1v1.5a1 1 0 1 1-2 0V2.5a1 1 0 0 1 1-1zM5.6 3.2a1 1 0 0 1 1.4 0l1.1 1.1a1 1 0 0 1-1.4 1.4L5.6 4.6a1 1 0 0 1 0-1.4zm12.8 0a1 1 0 0 1 0 1.4l-1.1 1.1a1 1 0 1 1-1.4-1.4l1.1-1.1a1 1 0 0 1 1.4 0zM12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM1.5 11a1 1 0 0 1 1-1H4a1 1 0 1 1 0 2H2.5a1 1 0 0 1-1-1zm17 0a1 1 0 0 1 1-1h1.5a1 1 0 1 1 0 2H19.5a1 1 0 0 1-1-1zM5.6 19.4a1 1 0 0 1 1.4 0l1.1 1.1a1 1 0 0 1-1.4 1.4l-1.1-1.1a1 1 0 0 1 0-1.4zm12.8 0a1 1 0 0 1 0 1.4l-1.1 1.1a1 1 0 0 1-1.4-1.4l1.1-1.1a1 1 0 0 1 1.4 0zM12 20.5a1 1 0 0 1 1 1V23a1 1 0 1 1-2 0v-1.5a1 1 0 0 1 1-1z"/></svg>
             </button>
             <button class="nav-toggle" onclick="document.getElementById('main-nav').classList.toggle('open')">☰</button>
         </div>

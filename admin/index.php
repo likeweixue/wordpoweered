@@ -23,10 +23,16 @@ if (!Auth::check()) {
 }
 
 // 获取当前页面
-$page = $_GET['page'] ?? 'dashboard';
+$page = $_GET['page'] ?? 'profile';
+
+// 个人中心态：self=1 或默认 profile 页时，只看自己的数据（简化侧栏）
+$selfMode = (($_GET['self'] ?? '') === '1') || ($page === 'profile');
 
 // 后台菜单定义（分组）
 $adminNav = [
+    '个人' => [
+        'profile' => ['我的', 'people'],
+    ],
     '仪表盘' => [
         'dashboard' => ['仪表盘', 'home'],
     ],
@@ -57,6 +63,7 @@ $isAdmin = Auth::isAdmin(); // admin 或 editor
 
 // 各角色可访问的页面（key => true）
 $allowedPages = [
+    'profile' => true,
     'dashboard' => true,
     'posts' => true,
     'post_edit' => true,
@@ -83,12 +90,12 @@ if (Auth::isSuperAdmin()) {
 
 // 按角色过滤导航菜单
 $roleNavMap = [
-    'subscriber' => ['dashboard', 'posts'],
-    'author'     => ['dashboard', 'posts', 'says', 'media', 'comments'],
-    'editor'     => ['dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'overview'],
-    'admin'      => ['dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'users', 'backup', 'overview'],
+    'subscriber' => ['profile', 'dashboard', 'posts'],
+    'author'     => ['profile', 'dashboard', 'posts', 'says', 'media', 'comments'],
+    'editor'     => ['profile', 'dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'overview'],
+    'admin'      => ['profile', 'dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'users', 'backup', 'overview'],
 ];
-$visiblePages = $roleNavMap[$role] ?? ['dashboard', 'posts'];
+$visiblePages = $roleNavMap[$role] ?? ['profile', 'dashboard', 'posts'];
 
 $filteredNav = [];
 foreach ($adminNav as $group => $items) {
@@ -100,7 +107,7 @@ foreach ($adminNav as $group => $items) {
 $adminNav = $filteredNav;
 
 if (!isset($allowedPages[$page])) {
-    $page = 'dashboard';
+    $page = 'profile';
     $forbidden = true;
 }
 
@@ -114,10 +121,11 @@ if (!is_file($controllerFile)) {
 // 定义后台渲染函数：接收已生成的 HTML 内容并套用布局
 function admin_render_content(string $html): void
 {
-    global $page, $adminNav, $isAdmin, $pageTitle, $topbarAction;
+    global $page, $adminNav, $isAdmin, $pageTitle, $topbarAction, $selfMode;
     $activePage = $page;
     $nav = $adminNav;
     $admin = $isAdmin;
+    $selfMode = $selfMode ?? false;
     $content = $html;
     $topbarAction = $topbarAction ?? '';
     include __DIR__ . '/includes/layout.php';

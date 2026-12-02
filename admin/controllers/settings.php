@@ -52,7 +52,7 @@ $tab = $_GET['tab'] ?? 'site';
 ob_start();
 ?>
 <div class="card">
-    <div class="theme-tabs" style="margin-bottom:20px;">
+    <div class="theme-tabs">
         <a href="<?php echo url('admin/index.php?page=settings&tab=site'); ?>" class="theme-tab <?php echo $tab === 'site' ? 'active' : ''; ?>">站点设置</a>
         <a href="<?php echo url('admin/index.php?page=settings&tab=article'); ?>" class="theme-tab <?php echo $tab === 'article' ? 'active' : ''; ?>">文章设置</a>
         <a href="<?php echo url('admin/index.php?page=settings&tab=mail'); ?>" class="theme-tab <?php echo $tab === 'mail' ? 'active' : ''; ?>">邮箱设置</a>
@@ -181,19 +181,6 @@ ob_start();
         <button type="submit" class="btn btn-primary">保存站点设置</button>
     </form>
     <?php endif; ?>
-</div>
-
-<div class="card">
-    <div class="card-header"><span class="card-title">关于系统</span></div>
-    <table class="data-table">
-        <tbody>
-            <tr><td>系统名称</td><td>Wordpowered</td></tr>
-            <tr><td>版本</td><td><?php echo e(config('app.version', '1.0.0')); ?></td></tr>
-            <tr><td>PHP 版本</td><td><?php echo PHP_VERSION; ?></td></tr>
-            <tr><td>MySQL 版本</td><td><?php echo \App\Core\Database::getInstance()->getAttribute(PDO::ATTR_SERVER_VERSION); ?></td></tr>
-            <tr><td>环境</td><td><?php echo PHP_OS; ?></td></tr>
-        </tbody>
-    </table>
 </div>
 <?php
 $content = ob_get_clean();

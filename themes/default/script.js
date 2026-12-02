@@ -1,16 +1,30 @@
 /* Wordpowered 默认主题脚本 */
 
-// 搜索框展开
-function toggleSearch() {
-    var box = document.getElementById('search-box');
-    if (box) {
-        box.classList.toggle('open');
-        if (box.classList.contains('open')) {
-            var input = box.querySelector('input');
-            if (input) input.focus();
+// 搜索模态框展开/收起
+function toggleSearchPanel() {
+    var modal = document.getElementById('search-modal');
+    if (modal) {
+        var showing = modal.style.display === 'flex';
+        modal.style.display = showing ? 'none' : 'flex';
+        if (!showing) {
+            var input = modal.querySelector('input');
+            if (input) setTimeout(function () { input.focus(); }, 50);
         }
     }
 }
+// 点击遮罩关闭搜索
+document.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'search-modal') {
+        e.target.style.display = 'none';
+    }
+});
+// Esc 关闭搜索
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        var modal = document.getElementById('search-modal');
+        if (modal) modal.style.display = 'none';
+    }
+});
 
 // 暗色/明亮切换
 function toggleDarkMode() {
