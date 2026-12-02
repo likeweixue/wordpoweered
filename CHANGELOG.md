@@ -5,6 +5,11 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.7.1] - 2026-12-03
+
+### 修复（Fixed）
+- 说说页面内容宽度调整（760px → 1200px）
+
 ## [1.7.0] - 2026-12-02
 
 ### 修复（Fixed）

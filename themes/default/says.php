@@ -13,7 +13,7 @@
                         <div class="say-feed-head">
                             <span class="say-avatar"><?php echo e(mb_substr($s['author_name'] ?? '匿', 0, 1)); ?></span>
                             <span class="say-author"><?php echo e($s['author_name'] ?? '匿名'); ?></span>
-                            <span class="say-time"><?php echo e($s['created_at']); ?></span>
+                            <span class="say-time"><?php echo e(date('Y-m-d H:i', strtotime($s['created_at']))); ?></span>
                         </div>
                         <div class="say-feed-content"><?php echo nl2br(e($s['content'])); ?></div>
                     </article>
