@@ -1011,3 +1011,78 @@ button.theme-tab { border: none; background: none; font-family: inherit; line-he
 .wp-fold-block summary { padding: 10px 14px; cursor: pointer; font-weight: 600; outline: none; }
 .wp-fold-content { padding: 4px 14px 12px; border-top: 1px solid #f0f0f0; outline: none; }
 
+/* ===== 编辑器：字体颜色 / 背景高亮色板 ===== */
+.color-panel {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    padding: 10px 12px; background: #fff; border: 1px solid #e5e5e5; border-top: none;
+    border-radius: 0 0 4px 4px;
+}
+.color-panel-label { font-size: 12px; color: #999; margin-right: 6px; }
+.color-swatch {
+    width: 22px; height: 22px; border-radius: 2px; border: 1px solid #d9d9d9;
+    cursor: pointer; padding: 0; flex-shrink: 0;
+}
+.color-swatch:hover { transform: scale(1.12); }
+.color-swatch-custom {
+    position: relative; display: inline-flex; align-items: center; justify-content: center;
+    background: #fff; font-size: 14px; color: #666; overflow: hidden;
+}
+.color-swatch-custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.color-clear {
+    margin-left: 6px; padding: 4px 10px; font-size: 12px; border: 1px solid #d9d9d9;
+    background: #fff; border-radius: 2px; cursor: pointer; color: #666;
+}
+.color-clear:hover { background: #f5f5f5; }
+
+/* ===== 选中文字浮动工具栏 ===== */
+#wp-bubble-toolbar {
+    position: fixed; z-index: 1200; display: flex; align-items: center; gap: 2px;
+    background: #1c1c1e; border-radius: 4px; padding: 4px 6px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.25);
+}
+#wp-bubble-toolbar button {
+    background: none; border: none; color: #fff; font-size: 13px; cursor: pointer;
+    padding: 5px 8px; border-radius: 2px; line-height: 1; display: inline-flex;
+    align-items: center; justify-content: center; min-width: 26px; min-height: 26px;
+}
+#wp-bubble-toolbar button:hover { background: rgba(255,255,255,.16); }
+#wp-bubble-toolbar .bubble-divider { width: 1px; height: 16px; background: rgba(255,255,255,.2); margin: 0 4px; }
+#wp-bubble-toolbar .bubble-color { font-weight: 700; }
+#wp-bubble-toolbar .bubble-mark { width: 16px; height: 16px; min-width: 16px; min-height: 16px; padding: 0; border-radius: 2px; border: 1px solid rgba(255,255,255,.3); margin: 0 2px; }
+
+/* ===== 编辑器图片：选中框 + 拖拽手柄 + 三点菜单 ===== */
+#rich-editor img { cursor: default; }
+#rich-editor img.wp-img-selected { outline: 2px solid #1c1c1e; outline-offset: 1px; }
+#wp-img-overlay {
+    position: fixed; z-index: 1100; pointer-events: none;
+    border: 1px dashed rgba(28,28,30,.5);
+}
+#wp-img-overlay .img-handle {
+    position: absolute; width: 10px; height: 10px; background: #fff;
+    border: 1.5px solid #1c1c1e; border-radius: 2px; pointer-events: auto;
+}
+#wp-img-overlay .img-handle[data-dir="nw"] { left: -5px; top: -5px; cursor: nwse-resize; }
+#wp-img-overlay .img-handle[data-dir="ne"] { right: -5px; top: -5px; cursor: nesw-resize; }
+#wp-img-overlay .img-handle[data-dir="sw"] { left: -5px; bottom: -5px; cursor: nesw-resize; }
+#wp-img-overlay .img-handle[data-dir="se"] { right: -5px; bottom: -5px; cursor: nwse-resize; }
+#wp-img-overlay .img-dots-btn {
+    position: absolute; top: -11px; right: -11px; z-index: 5;
+    width: 22px; height: 22px; padding: 0; border-radius: 50%;
+    background: #1c1c1e; color: #fff; border: 1px solid #fff;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.3); line-height: 0;
+    pointer-events: auto;
+}
+#wp-img-overlay .img-dots-btn:hover { background: #000; }
+#wp-img-menu {
+    position: fixed; z-index: 1200; min-width: 150px;
+    background: #fff; border: 1px solid #e5e5e5; border-radius: 4px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.12); padding: 4px 0; overflow: hidden;
+}
+#wp-img-menu button {
+    display: block; width: 100%; text-align: left; padding: 8px 14px;
+    background: #fff; border: none; font-size: 13px; color: #1c1c1e; cursor: pointer;
+}
+#wp-img-menu button:hover { background: #f5f5f5; }
+#wp-img-menu button.danger { color: #b91c1c; }
+#wp-img-menu button.danger:hover { background: #fdebec; }

@@ -303,6 +303,12 @@ $isNew = $post === null;
                     <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zM8.5 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM7 14h10a5 5 0 0 1-10 0z"/></svg>
                 </button>
                 <button type="button" onclick="wp_exec('insertHorizontalRule')" title="分隔线">—</button>
+                <button type="button" class="color-toggle" onclick="wp_toggle_color_panel('fore')" title="字体颜色">
+                    <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M11 3L5.5 17h2.2l1.2-3h6.2l1.2 3h2.2L13 3h-2zm-1.1 8.5L12 5.6l2.1 5.9H9.9zM4 19h16v3H4z"/></svg>
+                </button>
+                <button type="button" class="color-toggle" onclick="wp_toggle_color_panel('back')" title="背景高亮">
+                    <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M16.5 3.5l4 4L9 19H5v-4L16.5 3.5zM3 21h18v2H3v-2z"/></svg>
+                </button>
                 <button type="button" onclick="wp_exec('removeFormat')" title="清除格式">清除格式</button>
                 <button type="button" onclick="wp_exec('undo')" title="撤销">撤销</button>
                 <button type="button" onclick="wp_exec('redo')" title="重做">重做</button>
@@ -327,6 +333,9 @@ $isNew = $post === null;
                     <button type="button" class="heading-item h<?php echo $hi; ?>" onclick="wp_set_heading(<?php echo $hi; ?>)">H<?php echo $hi; ?></button>
                 <?php endfor; ?>
             </div>
+
+            <!-- 颜色面板（字体颜色 / 背景高亮） -->
+            <div class="color-panel" id="color-panel" style="display:none;"></div>
 
             <!-- 插入面板（二级工具栏） -->
             <div class="insert-panel" id="insert-panel" style="display:none;">

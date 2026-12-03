@@ -138,7 +138,7 @@ if ($path === '/' || $path === '/index.php') {
 
 } elseif (preg_match('#^/article/([^/]+)$#', $path, $m)) {
     // 文章详情
-    $post = Post::findBySlug($m[1]);
+    $post = Post::findBySlug(rawurldecode($m[1]));
     if ($post === null) {
         http_response_code(404);
         render_template('header', ['pageTitle' => '文章不存在']);
@@ -238,7 +238,7 @@ if ($path === '/' || $path === '/index.php') {
 
 } elseif (preg_match('#^/page/([^/]+)$#', $path, $m)) {
     // 独立页面
-    $page = Page::findBySlug($m[1]);
+    $page = Page::findBySlug(rawurldecode($m[1]));
     if ($page === null) {
         http_response_code(404);
         render_template('header', ['pageTitle' => '页面不存在']);

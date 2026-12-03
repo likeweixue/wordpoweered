@@ -11,6 +11,8 @@ use App\Core\Csrf;
 use App\Core\Upload;
 
 $pageTitle = '附件';
+$picker = ($_GET['picker'] ?? '') === '1'; // 选择器模式：点选附件回传给打开者
+$pickerSuffix = $picker ? '&picker=1' : '';
 
 // 上传
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file'])) {
@@ -32,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file'])) {
             flash('error', $up['error']);
         }
     }
-    redirect('admin/index.php?page=media');
+    redirect('admin/index.php?page=media' . (isset($_GET['picker']) ? '&picker=1' : ''));
 }
 
 // 删除
@@ -125,11 +127,11 @@ ob_start();
                         <span class="file-icon">📄</span>
                     <?php endif; ?>
                 </td>
-                <td><a href="javascript:;" onclick="wp_view_attachment(<?php echo $att['id']; ?>, '<?php echo e(addslashes($att['filename'])); ?>', '<?php echo e($att['mime']); ?>', '<?php echo (int)$att['size']; ?>', '<?php echo e($att['created_at']); ?>', '<?php echo url($att['path']); ?>')"><?php echo e($att['filename']); ?></a></td>
+                <td><a href="javascript:;" onclick="<?php echo $picker ? "wp_pick_attachment('" . e(url($att['path'])) . "')" : "wp_view_attachment(" . $att['id'] . ", '" . e(addslashes($att['filename'])) . "', '" . e($att['mime']) . "', " . (int)$att['size'] . ", '" . e($att['created_at']) . "', '" . url($att['path']) . "')"; ?>"><?php echo e($att['filename']); ?></a></td>
                 <td><?php echo e($att['mime'] ?: '—'); ?></td>
                 <td><?php echo format_bytes((int)$att['size']); ?></td>
                 <td><?php echo e(date('Y-m-d H:i', strtotime($att['created_at']))); ?></td>
-                <td><a href="javascript:;" onclick="wp_view_attachment(<?php echo $att['id']; ?>, '<?php echo e(addslashes($att['filename'])); ?>', '<?php echo e($att['mime']); ?>', '<?php echo (int)$att['size']; ?>', '<?php echo e($att['created_at']); ?>', '<?php echo url($att['path']); ?>')" class="btn btn-sm btn-secondary">详情</a></td>
+                <td><?php if ($picker): ?><a href="javascript:;" onclick="wp_pick_attachment('<?php echo e(url($att['path'])); ?>')" class="btn btn-sm btn-primary">选择</a><?php else: ?><a href="javascript:;" onclick="wp_view_attachment(<?php echo $att['id']; ?>, '<?php echo e(addslashes($att['filename'])); ?>', '<?php echo e($att['mime']); ?>', '<?php echo (int)$att['size']; ?>', '<?php echo e($att['created_at']); ?>', '<?php echo url($att['path']); ?>')" class="btn btn-sm btn-secondary">详情</a><?php endif; ?></td>
             </tr>
             <?php endforeach; ?>
         </tbody>
@@ -137,7 +139,11 @@ ob_start();
     <?php else: ?>
     <div class="media-grid">
         <?php foreach ($attachments as $att): ?>
+            <?php if ($picker): ?>
+            <div class="media-item" title="点击选择此附件" onclick="wp_pick_attachment('<?php echo e(url($att['path'])); ?>')">
+            <?php else: ?>
             <div class="media-item" onclick="wp_view_attachment(<?php echo $att['id']; ?>, '<?php echo e(addslashes($att['filename'])); ?>', '<?php echo e($att['mime']); ?>', '<?php echo (int)$att['size']; ?>', '<?php echo e($att['created_at']); ?>', '<?php echo url($att['path']); ?>')">
+            <?php endif; ?>
                 <div class="media-thumb">
                     <?php if (is_image($att['path'])): ?>
                         <img src="<?php echo url($att['path']); ?>" alt="<?php echo e($att['filename']); ?>">

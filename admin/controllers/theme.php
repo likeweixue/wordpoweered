@@ -286,9 +286,12 @@ if ($currentTheme):
                     </div>
                 <?php endforeach; ?>
             </div>
-            <div style="display:flex; gap:8px; align-items:center; margin-top:8px;">
-                <button type="button" class="btn btn-sm btn-secondary" onclick="wp_add_carousel_image()">+ 添加图片</button>
-                <span class="hint">可上传或填图床链接，支持多张。</span>
+            <div class="media-field" style="margin-top:8px;">
+                <div class="upload-zone" onclick="wp_add_carousel_image()">
+                    <span class="upload-zone-plus">+</span>
+                    <span class="upload-zone-text">添加轮播图片</span>
+                </div>
+                <span class="hint" style="display:block; margin-top:6px;">可上传、从附件库选择或填图床链接，支持多张。</span>
             </div>
         </div>
 

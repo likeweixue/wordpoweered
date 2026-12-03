@@ -400,6 +400,7 @@ function wp_add_carousel_image() {
         '<div class="modal-body">' +
         '<div class="form-group"><label>图床链接</label>' +
         '<input type="text" id="carousel-url" placeholder="https://..."></div>' +
+        '<div class="form-group"><button type="button" class="btn btn-sm btn-secondary" onclick="wp_carousel_pick_library()">从附件库选择</button></div>' +
         '<div class="form-group"><label>或上传图片</label>' +
         '<input type="file" id="carousel-file" accept="image/*"></div>' +
         '<div class="form-row">' +
@@ -419,6 +420,14 @@ function wp_add_carousel_image() {
 function wp_close_carousel_add() {
     var box = document.getElementById('carousel-add-modal');
     if (box) box.remove();
+}
+
+// 轮播图：从附件库选择，选中后填入图床链接框
+function wp_carousel_pick_library() {
+    wp_open_media_picker(function (url) {
+        var input = document.getElementById('carousel-url');
+        if (input) input.value = url;
+    });
 }
 
 function wp_confirm_carousel_add() {
@@ -486,6 +495,11 @@ function wp_get_clean_rich_html() {
     });
     clone.querySelectorAll('[contenteditable]').forEach(function (el) {
         el.removeAttribute('contenteditable');
+    });
+    // 移除图片选中态样式类（拖拽得到的 width/height 内联样式保留）
+    clone.querySelectorAll('img.wp-img-selected').forEach(function (img) {
+        img.classList.remove('wp-img-selected');
+        if (!img.getAttribute('class')) img.removeAttribute('class');
     });
     return clone.innerHTML;
 }
@@ -933,7 +947,7 @@ document.addEventListener('click', function (e) {
 
 // 工具栏按钮不抢走正文焦点，避免插入位置跳回开头
 document.addEventListener('mousedown', function (e) {
-    if (e.target.closest('.editor-body-wrap .toolbar button, .editor-body-wrap .emoji-panel button')) {
+    if (e.target.closest('.editor-body-wrap .toolbar button, .editor-body-wrap .emoji-panel button, .editor-body-wrap .color-panel button, .editor-body-wrap .color-panel label')) {
         e.preventDefault();
     }
 });
@@ -1788,18 +1802,67 @@ function wp_show_link_input(name) {
         if (input) input.focus();
     }
 }
-function wp_open_attachment_library(name) {
-    // 打开媒体库（新窗口），同时显示链接输入框便于粘贴图片地址
-    window.open('admin/index.php?page=media', '_blank');
-    wp_show_link_input(name);
+// ===== 附件库选择器（picker 模式）：打开 media 页新窗口，点选后回传 URL =====
+function wp_open_media_picker(callback) {
+    window._wp_media_picker_cb = callback;
+    // 跨标签页回传通道（opener 丢失时兜底）
+    try {
+        if (window._wp_media_bc) window._wp_media_bc.close();
+        window._wp_media_bc = new BroadcastChannel('wp_media_picker');
+        window._wp_media_bc.onmessage = function (ev) {
+            if (ev.data && ev.data.url) wp_media_picker_select(ev.data.url);
+        };
+    } catch (e) {}
+    window.open('?page=media&picker=1', '_blank');
+}
+function wp_media_picker_select(url) {
+    var cb = window._wp_media_picker_cb;
+    window._wp_media_picker_cb = null;
+    if (typeof cb === 'function') cb(url);
+}
+// storage 事件兜底（picker 页写入 localStorage 时触发）
+window.addEventListener('storage', function (e) {
+    if (e.key === 'wp_media_picked' && window._wp_media_picker_cb && e.newValue) {
+        try {
+            var d = JSON.parse(e.newValue);
+            if (d && d.url) wp_media_picker_select(d.url);
+        } catch (err) {}
+    }
+});
+// media 页 picker 模式下点击附件调用（回传给打开者并尽力关窗）
+function wp_pick_attachment(url) {
+    try { localStorage.setItem('wp_media_picked', JSON.stringify({ url: url, t: Date.now() })); } catch (e) {}
+    try { var bc = new BroadcastChannel('wp_media_picker'); bc.postMessage({ url: url }); bc.close(); } catch (e) {}
+    if (window.opener && typeof window.opener.wp_media_picker_select === 'function') {
+        window.opener.wp_media_picker_select(url);
+    }
+    window.close();
+    // 若浏览器不允许脚本关窗，则提示用户手动关闭
+    setTimeout(function () {
+        document.body.innerHTML = '<div style="padding:60px 20px;text-align:center;font-size:15px;color:#333;">已选择附件，请关闭此标签页返回。</div>';
+    }, 300);
 }
 
-// 通用媒体选择：图床链接写入隐藏字段并预览
-function wp_apply_media_url(name, hiddenId, previewId) {
-    var row = document.getElementById('upload-link-row-' + name);
-    var input = row ? row.querySelector('input') : null;
-    if (!input) return;
-    var url = input.value.trim();
+function wp_open_attachment_library(name) {
+    // 打开附件库选择器，点选图片后回填
+    wp_open_media_picker(function (url) {
+        if (name === 'cover') {
+            var urlInput = document.getElementById('cover-url-input');
+            if (urlInput) { urlInput.value = url; wp_apply_cover_url(); }
+            return;
+        }
+        wp_apply_media_url(name, name + '-input', 'media-preview-' + name, url);
+    });
+}
+
+// 通用媒体选择：图床链接写入隐藏字段并预览（可直接传 url，或从链接输入框读取）
+function wp_apply_media_url(name, hiddenId, previewId, url) {
+    if (typeof url !== 'string' || !url) {
+        var row = document.getElementById('upload-link-row-' + name);
+        var input = row ? row.querySelector('input') : null;
+        if (!input) return;
+        url = input.value.trim();
+    }
     if (!url) { alert('请输入图片链接'); return; }
     var hidden = document.getElementById(hiddenId);
     if (hidden) hidden.value = url;
@@ -1881,3 +1944,344 @@ function wp_media_delete(name) {
     if (row) row.style.display = 'none';
     wp_media_sync_state(name);
 }
+
+/* ==================================================================
+ * 编辑器增强：字体颜色/背景高亮、选中文字浮动工具栏、图片选中与拖拽
+ * ================================================================== */
+
+// 预置色板
+var WP_EDITOR_COLORS = ['#1c1c1e', '#6b7280', '#e5484d', '#f6821f', '#eab308', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#ffffff'];
+
+// 应用字体颜色 / 背景高亮
+function wp_apply_editor_color(kind, color) {
+    var rich = document.getElementById('rich-editor');
+    if (!rich) return;
+    wp_restore_editor_selection();
+    if (kind === 'fore') {
+        document.execCommand('foreColor', false, color);
+    } else {
+        // 高亮：现代浏览器用 hiliteColor，旧内核回退 backColor
+        if (!document.execCommand('hiliteColor', false, color)) {
+            document.execCommand('backColor', false, color);
+        }
+    }
+    wp_remember_editor_selection();
+}
+
+// 工具栏颜色面板
+function wp_toggle_color_panel(kind) {
+    var panel = document.getElementById('color-panel');
+    if (!panel) return;
+    if (panel.style.display !== 'none' && panel.dataset.kind === kind) {
+        panel.style.display = 'none';
+        return;
+    }
+    panel.dataset.kind = kind;
+    var html = '<span class="color-panel-label">' + (kind === 'fore' ? '字体颜色' : '背景高亮') + '</span>';
+    WP_EDITOR_COLORS.forEach(function (c) {
+        html += '<button type="button" class="color-swatch" style="background:' + c + ';" title="' + c + '" onclick="wp_apply_editor_color(\'' + kind + '\',\'' + c + '\')"></button>';
+    });
+    html += '<label class="color-swatch color-swatch-custom" title="自定义颜色"><input type="color" onchange="wp_apply_editor_color(\'' + kind + '\', this.value)">+</label>';
+    if (kind === 'back') {
+        html += '<button type="button" class="color-clear" onclick="wp_apply_editor_color(\'back\',\'transparent\')">清除高亮</button>';
+    }
+    panel.innerHTML = html;
+    panel.style.display = 'flex';
+}
+
+// ===== 选中文字浮动工具栏 =====
+var wp_bubble = null;
+
+function wp_ensure_bubble() {
+    if (wp_bubble) return wp_bubble;
+    wp_bubble = document.createElement('div');
+    wp_bubble.id = 'wp-bubble-toolbar';
+    wp_bubble.style.display = 'none';
+    var btns = [
+        ['加粗', "wp_exec('bold')", '<strong>B</strong>'],
+        ['斜体', "wp_exec('italic')", '<em>I</em>'],
+        ['下划线', "wp_exec('underline')", '<u>U</u>'],
+        ['删除线', "wp_exec('strikeThrough')", '<s>S</s>'],
+        ['链接', 'wp_open_link_panel()', '链接'],
+        ['清除格式', "wp_exec('removeFormat')", '清除']
+    ];
+    var html = '';
+    btns.forEach(function (b) {
+        html += '<button type="button" title="' + b[0] + '" onclick="' + b[1] + '">' + b[2] + '</button>';
+    });
+    // 字体颜色 / 高亮 快捷色点
+    html += '<span class="bubble-divider"></span>';
+    ['#e5484d', '#f6821f', '#3b82f6', '#1c1c1e'].forEach(function (c) {
+        html += '<button type="button" class="bubble-color" title="字体颜色 ' + c + '" style="color:' + c + ';" onclick="wp_apply_editor_color(\'fore\',\'' + c + '\')">A</button>';
+    });
+    ['#fef08a', '#bbf7d0', '#bfdbfe', '#fecaca'].forEach(function (c) {
+        html += '<button type="button" class="bubble-mark" title="高亮" style="background:' + c + ';" onclick="wp_apply_editor_color(\'back\',\'' + c + '\')"></button>';
+    });
+    wp_bubble.innerHTML = html;
+    // 不抢走选区焦点
+    wp_bubble.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    document.body.appendChild(wp_bubble);
+    return wp_bubble;
+}
+
+function wp_hide_bubble() {
+    if (wp_bubble) wp_bubble.style.display = 'none';
+}
+
+function wp_update_bubble() {
+    var rich = document.getElementById('rich-editor');
+    if (!rich || wp_current_mode !== 'rich') { wp_hide_bubble(); return; }
+    var sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { wp_hide_bubble(); return; }
+    var range = sel.getRangeAt(0);
+    var host = range.commonAncestorContainer;
+    host = host.nodeType === 1 ? host : host.parentElement;
+    if (!host || !rich.contains(host)) { wp_hide_bubble(); return; }
+    var text = sel.toString().trim();
+    if (!text) { wp_hide_bubble(); return; }
+    var rect = range.getBoundingClientRect();
+    if (!rect || (rect.width === 0 && rect.height === 0)) { wp_hide_bubble(); return; }
+    var bubble = wp_ensure_bubble();
+    bubble.style.display = 'flex';
+    var bw = bubble.offsetWidth, bh = bubble.offsetHeight;
+    var left = rect.left + rect.width / 2 - bw / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - bw - 8));
+    var top = rect.top - bh - 8;
+    if (top < 8) top = rect.bottom + 8; // 上方空间不足时放到选区下方
+    bubble.style.left = left + 'px';
+    bubble.style.top = top + 'px';
+}
+
+// ===== 编辑器图片：选中框 + 拖拽调整大小 + 三点菜单 =====
+var wp_active_img = null;
+var wp_img_overlay = null;
+var wp_img_menu = null;
+
+function wp_ensure_img_overlay() {
+    if (wp_img_overlay) return;
+    wp_img_overlay = document.createElement('div');
+    wp_img_overlay.id = 'wp-img-overlay';
+    wp_img_overlay.style.display = 'none';
+    wp_img_overlay.innerHTML =
+        '<span class="img-handle" data-dir="nw"></span>' +
+        '<span class="img-handle" data-dir="ne"></span>' +
+        '<span class="img-handle" data-dir="sw"></span>' +
+        '<span class="img-handle" data-dir="se"></span>' +
+        '<button type="button" class="img-dots-btn" title="更多操作" aria-label="更多操作">' +
+        '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg></button>';
+    document.body.appendChild(wp_img_overlay);
+
+    // 拖拽手柄
+    wp_img_overlay.querySelectorAll('.img-handle').forEach(function (h) {
+        h.addEventListener('mousedown', function (e) {
+            if (!wp_active_img) return;
+            e.preventDefault();
+            e.stopPropagation();
+            wp_img_start_resize(e, h.getAttribute('data-dir'));
+        });
+    });
+    // 三点按钮
+    wp_img_overlay.querySelector('.img-dots-btn').addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        wp_toggle_img_menu();
+    });
+
+    // 图片操作菜单
+    wp_img_menu = document.createElement('div');
+    wp_img_menu.id = 'wp-img-menu';
+    wp_img_menu.style.display = 'none';
+    wp_img_menu.innerHTML =
+        '<button type="button" data-act="link">替换链接</button>' +
+        '<button type="button" data-act="upload">上传新照片</button>' +
+        '<button type="button" data-act="library">从附件库选择</button>' +
+        '<button type="button" data-act="delete" class="danger">删除图片</button>';
+    document.body.appendChild(wp_img_menu);
+    wp_img_menu.addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-act]');
+        if (!btn || !wp_active_img) return;
+        var act = btn.getAttribute('data-act');
+        wp_img_menu.style.display = 'none';
+        wp_img_menu_action(act);
+    });
+}
+
+function wp_position_img_overlay() {
+    if (!wp_active_img || !wp_img_overlay) return;
+    var rect = wp_active_img.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) { wp_deselect_editor_image(); return; }
+    wp_img_overlay.style.left = rect.left + 'px';
+    wp_img_overlay.style.top = rect.top + 'px';
+    wp_img_overlay.style.width = rect.width + 'px';
+    wp_img_overlay.style.height = rect.height + 'px';
+    if (wp_img_menu && wp_img_menu.style.display !== 'none') {
+        wp_img_menu.style.left = Math.min(rect.right + 6, window.innerWidth - 170) + 'px';
+        wp_img_menu.style.top = Math.max(8, rect.top - 4) + 'px';
+    }
+}
+
+function wp_select_editor_image(img) {
+    wp_ensure_img_overlay();
+    if (wp_active_img && wp_active_img !== img) wp_active_img.classList.remove('wp-img-selected');
+    wp_active_img = img;
+    img.classList.add('wp-img-selected');
+    wp_img_overlay.style.display = 'block';
+    wp_position_img_overlay();
+    wp_hide_bubble();
+}
+
+function wp_deselect_editor_image() {
+    if (wp_active_img) wp_active_img.classList.remove('wp-img-selected');
+    wp_active_img = null;
+    if (wp_img_overlay) wp_img_overlay.style.display = 'none';
+    if (wp_img_menu) wp_img_menu.style.display = 'none';
+}
+
+// 拖拽调整大小（保持纵横比，se/ne/sw/nw 四角均可）
+function wp_img_start_resize(e, dir) {
+    var img = wp_active_img;
+    if (!img) return;
+    var startX = e.clientX, startY = e.clientY;
+    var startW = img.offsetWidth, startH = img.offsetHeight;
+    var ratio = startH > 0 && startW > 0 ? startH / startW : 0;
+    var maxW = img.closest('#rich-editor') ? img.closest('#rich-editor').clientWidth : 2000;
+    function onMove(ev) {
+        var dx = ev.clientX - startX;
+        var dy = ev.clientY - startY;
+        var delta = (dir === 'se' || dir === 'ne') ? dx : -dx;
+        if (dir === 'ne' || dir === 'nw') delta = Math.abs(dx) > Math.abs(dy) ? delta : -dy;
+        var newW = Math.max(40, Math.min(startW + delta, maxW));
+        img.style.width = newW + 'px';
+        img.style.height = ratio ? Math.round(newW * ratio) + 'px' : 'auto';
+        wp_position_img_overlay();
+    }
+    function onUp() {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        wp_remember_editor_selection();
+    }
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+}
+
+function wp_toggle_img_menu() {
+    if (!wp_img_menu) return;
+    var showing = wp_img_menu.style.display !== 'none';
+    wp_img_menu.style.display = showing ? 'none' : 'block';
+    wp_position_img_overlay();
+}
+
+function wp_img_menu_action(act) {
+    var img = wp_active_img;
+    if (!img) return;
+    if (act === 'delete') {
+        img.remove();
+        wp_deselect_editor_image();
+        wp_remember_editor_selection();
+    } else if (act === 'link') {
+        wp_img_link_dialog(img);
+    } else if (act === 'upload') {
+        wp_img_upload_replace(img);
+    } else if (act === 'library') {
+        wp_open_media_picker(function (url) {
+            if (wp_active_img) { wp_active_img.src = url; wp_position_img_overlay(); }
+        });
+    }
+}
+
+// 替换链接弹窗
+function wp_img_link_dialog(img) {
+    var box = document.createElement('div');
+    box.className = 'modal-overlay';
+    box.style.display = 'flex';
+    box.innerHTML = '<div class="modal" style="width:440px;">' +
+        '<div class="modal-header"><span class="card-title">替换图片链接</span>' +
+        '<button type="button" class="modal-close" onclick="this.closest(\'.modal-overlay\').remove()">×</button></div>' +
+        '<div class="modal-body"><div class="form-group"><label>新图片地址</label>' +
+        '<input type="text" id="img-replace-url" placeholder="https://..." value="' + (img.getAttribute('src') || '').replace(/"/g, '&quot;') + '"></div></div>' +
+        '<div class="modal-footer">' +
+        '<button type="button" class="btn btn-secondary" onclick="this.closest(\'.modal-overlay\').remove()">取消</button>' +
+        '<button type="button" class="btn btn-primary" id="img-replace-ok">确定</button></div></div>';
+    document.body.appendChild(box);
+    box.querySelector('#img-replace-ok').addEventListener('click', function () {
+        var url = box.querySelector('#img-replace-url').value.trim();
+        if (!url) { alert('请输入图片地址'); return; }
+        img.src = url;
+        box.remove();
+        wp_position_img_overlay();
+        wp_remember_editor_selection();
+    });
+}
+
+// 上传新照片替换（走文章页的 upload_ajax 接口）
+function wp_img_upload_replace(img) {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    input.addEventListener('change', function () {
+        var file = input.files && input.files[0];
+        if (!file) { input.remove(); return; }
+        var token = document.querySelector('input[name="_token"]');
+        var fd = new FormData();
+        fd.append('file', file);
+        fd.append('action', 'upload_ajax');
+        if (token) fd.append('_token', token.value);
+        fetch(window.location.href, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (res.ok && res.url) {
+                    img.src = res.url;
+                    wp_position_img_overlay();
+                    wp_remember_editor_selection();
+                } else {
+                    alert(res.error || '上传失败');
+                }
+            })
+            .catch(function () { alert('上传失败'); })
+            .finally(function () { input.remove(); });
+    });
+    input.click();
+}
+
+// 绑定编辑器图片点击 / 浮动工具栏 / 位置跟随
+document.addEventListener('DOMContentLoaded', function () {
+    var rich = document.getElementById('rich-editor');
+    if (!rich) return;
+
+    rich.addEventListener('click', function (e) {
+        if (e.target && e.target.tagName === 'IMG') {
+            e.preventDefault();
+            wp_select_editor_image(e.target);
+        } else {
+            wp_deselect_editor_image();
+        }
+    });
+
+    // 选中文字 → 浮动工具栏
+    rich.addEventListener('mouseup', function () { setTimeout(wp_update_bubble, 10); });
+    rich.addEventListener('keyup', function () { setTimeout(wp_update_bubble, 10); });
+    document.addEventListener('selectionchange', function () {
+        var sel = window.getSelection();
+        if (!sel || sel.isCollapsed) { wp_hide_bubble(); return; }
+        wp_update_bubble();
+    });
+
+    // 点击空白 / 按 Esc 取消图片选中
+    document.addEventListener('click', function (e) {
+        if (!wp_active_img) return;
+        if (e.target.closest('#wp-img-overlay') || e.target.closest('#wp-img-menu')) return;
+        if (e.target.tagName === 'IMG' && rich.contains(e.target)) return;
+        wp_deselect_editor_image();
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { wp_deselect_editor_image(); wp_hide_bubble(); }
+    });
+
+    // 滚动/缩放时跟随图片
+    window.addEventListener('scroll', function () { if (wp_active_img) wp_position_img_overlay(); }, true);
+    window.addEventListener('resize', function () { if (wp_active_img) wp_position_img_overlay(); });
+    // 输入导致图片位置变化时跟随
+    rich.addEventListener('input', function () { if (wp_active_img) wp_position_img_overlay(); });
+});
