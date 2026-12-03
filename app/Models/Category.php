@@ -32,9 +32,25 @@ class Category
     public static function create(array $data): int
     {
         return Database::insert(
-            'INSERT INTO categories (name, slug, description) VALUES (?, ?, ?)',
-            [$data['name'], $data['slug'], $data['description'] ?? '']
+            'INSERT INTO categories (name, slug, description, cover) VALUES (?, ?, ?, ?)',
+            [$data['name'], $data['slug'], $data['description'] ?? '', $data['cover'] ?? '']
         );
+    }
+
+    /** 生成可访问且不重复的 slug，编辑时保留当前分类 */
+    public static function uniqueSlug(string $name, string $slug = '', int $excludeId = 0): string
+    {
+        $slug = trim($slug);
+        $base = trim((string)preg_replace('/[^a-zA-Z0-9\x{4e00}-\x{9fa5}-]+/u', '-', $slug !== '' ? $slug : $name), '-');
+        if ($base === '') {
+            $base = 'category';
+        }
+        $candidate = $base;
+        $suffix = 2;
+        while (($existing = self::findBySlug($candidate)) !== null && (int)$existing['id'] !== $excludeId) {
+            $candidate = $base . '-' . $suffix++;
+        }
+        return $candidate;
     }
 
     public static function update(int $id, array $data): int

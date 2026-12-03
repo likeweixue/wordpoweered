@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS `categories` (
   `name` VARCHAR(120) NOT NULL,
   `slug` VARCHAR(120) NOT NULL,
   `description` TEXT NULL,
+  `cover` VARCHAR(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_slug` (`slug`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

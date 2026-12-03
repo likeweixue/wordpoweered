@@ -57,3 +57,6 @@ require_once WP_APP . '/Helpers/functions.php';
 
 // 数据库连接（延迟初始化，仅在需要时连接）
 require_once WP_APP . '/Core/Database.php';
+
+// 加载已启用的插件
+\App\Core\Plugin::loadActive();

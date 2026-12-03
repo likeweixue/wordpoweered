@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 use App\Models\Category;
 use App\Core\Csrf;
+use App\Core\Upload;
 
 $pageTitle = '分类';
 
@@ -16,21 +17,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('error', 'CSRF 校验失败。');
     } else {
         $action = $_POST['action'] ?? '';
-        if ($action === 'create') {
-            $name = trim($_POST['name'] ?? '');
-            $slug = trim($_POST['slug'] ?? '') ?: preg_replace('/[^a-zA-Z0-9\x{4e00}-\x{9fa5}-]+/u', '-', $name);
-            if ($name) {
-                Category::create(['name' => $name, 'slug' => trim($slug, '-') ?: 'cat-' . time(), 'description' => $_POST['description'] ?? '']);
-                flash('success', '分类已添加。');
-            }
-        } elseif ($action === 'update') {
+        if ($action === 'create' || $action === 'update') {
             $id = (int)($_POST['id'] ?? 0);
-            Category::update($id, [
-                'name' => trim($_POST['name'] ?? ''),
-                'slug' => trim($_POST['slug'] ?? ''),
-                'description' => $_POST['description'] ?? '',
-            ]);
-            flash('success', '分类已更新。');
+            $current = $action === 'update' ? Category::find($id) : null;
+            $name = trim($_POST['name'] ?? '');
+            $cover = trim($_POST['cover'] ?? ($current['cover'] ?? ''));
+            $uploadError = '';
+            if (isset($_FILES['cover_file']) && ($_FILES['cover_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                $upload = Upload::file($_FILES['cover_file'], 'images');
+                if ($upload['success']) {
+                    $cover = $upload['path'];
+                } else {
+                    $uploadError = $upload['error'] ?? '封面上传失败。';
+                }
+            }
+            if ($uploadError !== '') {
+                flash('error', $uploadError);
+            } elseif ($name === '') {
+                flash('error', '请填写分类名称。');
+            } else {
+                $data = [
+                    'name' => $name,
+                    'slug' => Category::uniqueSlug($name, trim($_POST['slug'] ?? ''), $id),
+                    'description' => trim($_POST['description'] ?? ''),
+                    'cover' => $cover,
+                ];
+                if ($action === 'update' && $current) {
+                    Category::update($id, $data);
+                    flash('success', '分类已更新。');
+                } else {
+                    Category::create($data);
+                    flash('success', '分类已添加，访问地址为 /category/' . $data['slug'] . '。');
+                }
+            }
         } elseif ($action === 'delete') {
             Category::delete((int)($_POST['id'] ?? 0));
             flash('success', '分类已删除（其下文章已归为未分类）。');
@@ -52,25 +71,36 @@ ob_start();
         <span class="card-title"><?php echo $editing ? '编辑分类' : '新建分类'; ?></span>
         <button type="button" class="btn btn-sm btn-secondary" onclick="wp_toggle_add_category()">收起</button>
     </div>
-    <form method="post" action="" class="form-row" style="align-items:flex-end;">
+    <form method="post" action="" enctype="multipart/form-data">
         <?php echo csrf_field(); ?>
         <input type="hidden" name="action" value="<?php echo $editing ? 'update' : 'create'; ?>">
         <?php if ($editing): ?><input type="hidden" name="id" value="<?php echo $editing['id']; ?>"><?php endif; ?>
-        <div class="form-group" style="flex:2;">
-            <label>名称</label>
-            <input type="text" name="name" value="<?php echo e($editing['name'] ?? ''); ?>" required>
+        <div class="form-row">
+            <div class="form-group" style="flex:2;">
+                <label>名称</label>
+                <input type="text" name="name" value="<?php echo e($editing['name'] ?? ''); ?>" required>
+            </div>
+            <div class="form-group" style="flex:2;">
+                <label>别名 (slug)</label>
+                <input type="text" name="slug" value="<?php echo e($editing['slug'] ?? ''); ?>" placeholder="留空自动生成">
+                <div class="hint">保存后可通过 /category/别名 访问，并能作为自定义菜单链接。</div>
+            </div>
+            <div class="form-group" style="flex:3;">
+                <label>描述</label>
+                <input type="text" name="description" value="<?php echo e($editing['description'] ?? ''); ?>">
+            </div>
         </div>
-        <div class="form-group" style="flex:2;">
-            <label>别名 (slug)</label>
-            <input type="text" name="slug" value="<?php echo e($editing['slug'] ?? ''); ?>" placeholder="留空自动生成">
+        <div class="form-row">
+            <div class="form-group">
+                <label>分类封面地址</label>
+                <input type="text" name="cover" value="<?php echo e($editing['cover'] ?? ''); ?>" placeholder="https://... 或上传下方图片">
+            </div>
+            <div class="form-group">
+                <label>上传分类封面</label>
+                <input type="file" name="cover_file" accept="image/*">
+            </div>
         </div>
-        <div class="form-group" style="flex:3;">
-            <label>描述</label>
-            <input type="text" name="description" value="<?php echo e($editing['description'] ?? ''); ?>">
-        </div>
-        <div class="form-group">
-            <button type="submit" class="btn btn-primary"><?php echo $editing ? '保存' : '添加'; ?></button>
-        </div>
+        <button type="submit" class="btn btn-primary"><?php echo $editing ? '保存' : '添加'; ?></button>
     </form>
 </div>
 
@@ -79,12 +109,13 @@ ob_start();
     <?php if ($categories): ?>
     <div class="table-wrap">
         <table class="data-table">
-            <thead><tr><th>名称</th><th>别名</th><th>描述</th><th>文章数</th><th>操作</th></tr></thead>
+            <thead><tr><th>名称</th><th>封面</th><th>别名 / 前台地址</th><th>描述</th><th>文章数</th><th>操作</th></tr></thead>
             <tbody>
             <?php foreach ($categories as $c): ?>
                 <tr>
                     <td><?php echo e($c['name']); ?></td>
-                    <td><code><?php echo e($c['slug']); ?></code></td>
+                    <td><?php if (!empty($c['cover'])): ?><img src="<?php echo e(preg_match('#^https?://#i', $c['cover']) ? $c['cover'] : url($c['cover'])); ?>" alt="" style="width:72px;height:40px;object-fit:cover;border-radius:2px;"><?php else: ?>—<?php endif; ?></td>
+                    <td><a href="<?php echo url('category/' . rawurlencode($c['slug'])); ?>" target="_blank" title="打开分类前台"><code><?php echo e($c['slug']); ?></code></a></td>
                     <td><?php echo e($c['description'] ?? ''); ?></td>
                     <td><?php echo $c['post_count']; ?></td>
                     <td class="actions">

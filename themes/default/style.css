@@ -453,3 +453,29 @@ body.dark-mode .dropdown-menu a:hover { background: #374151; }
 .footer-menu { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin: 6px 0 12px; }
 .footer-menu a { color: var(--text-muted); font-size: 13px; text-decoration: none; }
 .footer-menu a:hover { color: var(--text); }
+
+/* 分类 / 标签归档：封面、分类导航、正文列表 */
+.archive-hero {
+    position: relative; height: 260px; background: #1c1c1e center center / cover no-repeat;
+    color: #fff; display: flex; align-items: center; justify-content: center; text-align: center;
+}
+.archive-hero.has-cover::before { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+.archive-hero-inner { position: relative; z-index: 1; max-width: 760px; padding: 30px 20px; }
+.archive-hero h1 { font-size: 34px; line-height: 1.3; margin-bottom: 10px; }
+.archive-hero p { color: rgba(255,255,255,.85); font-size: 14px; }
+.archive-category-nav { background: #fff; border-bottom: 1px solid var(--border); }
+.archive-category-scroll { display: flex; align-items: center; gap: 26px; overflow-x: auto; scrollbar-width: thin; }
+.archive-category-scroll a {
+    flex-shrink: 0; padding: 15px 0 12px; color: var(--text-muted); font-size: 14px;
+    text-decoration: none; border-bottom: 2px solid transparent;
+}
+.archive-category-scroll a:hover { color: var(--text); }
+.archive-category-scroll a.active { color: var(--text); border-bottom-color: var(--text); font-weight: 600; }
+.archive-content { padding-top: 30px; }
+.single-content details { margin: 1em 0; padding: 0 14px 12px; border: 1px solid var(--border); border-radius: 4px; }
+.single-content details summary { padding: 12px 0; cursor: pointer; font-weight: 600; }
+@media (max-width: 720px) {
+    .archive-hero { height: 190px; }
+    .archive-hero h1 { font-size: 27px; }
+    .archive-category-scroll { gap: 20px; }
+}

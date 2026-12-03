@@ -26,6 +26,7 @@ function admin_icon(string $name): string
         'palette'  => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20c1 0 1.5-.8 1.5-1.5 0-.4-.1-.7-.3-1-.2-.3-.3-.6-.3-.9 0-.8.7-1.5 1.5-1.5H16a6 6 0 0 0 6-6c0-5-4.5-9.1-10-9.1z"/></svg>',
         'menu'     => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/></svg>',
         'settings' => admin_gear_svg(),
+        'plugin'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v4h1.5a2.5 2.5 0 0 1 0 5H2v4a2 2 0 0 0 2 2h4v-1.5a2.5 2.5 0 0 1 5 0V22h4a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"/></svg>',
         'people'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3 0-6 1.5-6 4.5V19h12v-1.5C15 14.5 12 13 9 13zm7-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c.5 0 1 .1 1.5.2 1 .3 1.8.8 2.5 1.4.3-.5.5-1.1.5-1.6 0-2.6-2.5-4-5.5-4 .6 0 1 .4 1 1s-.4 1-1 1c.3 0 .6.1.9.2.2.4.3.8.3 1.3.1.3.2.5.2.8.2-.1.4-.3.6-.3z"/></svg>',
         'database' => '<svg viewBox="0 0 24 24" width="18" height="18"><ellipse fill="currentColor" cx="12" cy="5" rx="8" ry="3"/><path fill="currentColor" d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5c0 1.7-3.6 3-8 3s-8-1.3-8-3zm0 9v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7c0 1.7-3.6 3-8 3s-8-1.3-8-3z"/></svg>',
         'logout'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M5 3h9v2H5v14h9v2H5V3zm12 5l-1.4 1.4L18.2 12H9v2h9.2l-2.6 2.6L17 18l5-5-5-5z"/></svg>',
@@ -101,8 +102,11 @@ function admin_icon(string $name): string
                         <span class="user-role"><?php echo e(\App\Core\Auth::user()['role'] ?? ''); ?></span>
                     </span>
                 </span>
+                <button type="button" class="sidebar-toggle sidebar-toggle-footer" onclick="wp_toggle_sidebar()" title="折叠/展开菜单栏">
+                    <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/></svg>
+                </button>
                 <?php if (!empty($isAdmin)): ?>
-                    <a href="<?php echo url('admin/index.php?page=dashboard'); ?>" class="logout-btn" title="进入后台管理" style="color:#f6821f;"><?php echo admin_icon('gear'); ?></a>
+                    <a href="<?php echo url('admin/index.php?page=dashboard'); ?>" class="logout-btn" title="进入后台管理"><?php echo admin_icon('gear'); ?></a>
                 <?php endif; ?>
                 <a href="<?php echo url('admin/logout.php'); ?>" class="logout-btn" title="退出登录"><?php echo admin_icon('logout'); ?></a>
             </div>
@@ -113,9 +117,11 @@ function admin_icon(string $name): string
     <div class="main-area">
         <header class="topbar">
             <div class="topbar-left">
-                <button type="button" class="sidebar-toggle" onclick="wp_toggle_sidebar()" title="折叠/展开菜单栏">
-                    <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/></svg>
-                </button>
+                <?php if (($activePage ?? '') === 'post_edit'): ?>
+                    <button type="button" class="sidebar-toggle editor-zen-toggle" onclick="wp_toggle_editor_zen()" title="沉浸写作：隐藏/显示菜单栏">
+                        <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z"/></svg>
+                    </button>
+                <?php endif; ?>
                 <h1 class="page-title"><?php echo e($pageTitle ?? ''); ?></h1>
             </div>
             <div class="topbar-right">

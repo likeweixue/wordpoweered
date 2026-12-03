@@ -284,12 +284,24 @@ $isNew = $post === null;
                 <button type="button" onclick="wp_exec('strikeThrough')" title="删除线"><s>S</s></button>
                 <button type="button" onclick="wp_exec('insertUnorderedList')" title="无序列表">• 列表</button>
                 <button type="button" onclick="wp_exec('insertOrderedList')" title="有序列表">1. 列表</button>
+                <button type="button" onclick="wp_exec('justifyLeft')" title="居左">
+                    <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 5h18v2H3V5zm0 4h12v2H3V9zm0 4h18v2H3v-2zm0 4h12v2H3v-2z"/></svg>
+                </button>
+                <button type="button" onclick="wp_exec('justifyCenter')" title="居中">
+                    <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 5h18v2H3V5zm4 4h10v2H7V9zm-4 4h18v2H3v-2zm4 4h10v2H7v-2z"/></svg>
+                </button>
+                <button type="button" onclick="wp_exec('justifyRight')" title="居右">
+                    <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 5h18v2H3V5zm6 4h12v2H9V9zm-6 4h18v2H3v-2zm6 4h12v2H9v-2z"/></svg>
+                </button>
                 <button type="button" onclick="wp_open_code_panel()" title="代码块">&lt;/&gt;</button>
                 <button type="button" onclick="wp_insert_collapse()" title="折叠">折叠</button>
                 <button type="button" onclick="wp_exec('formatBlock','<blockquote>')" title="引用">引用</button>
                 <button type="button" class="heading-toggle" onclick="wp_toggle_heading_panel()" title="标题">标题</button>
                 <button type="button" onclick="wp_open_link_panel()" title="链接">链接</button>
                 <button type="button" onclick="wp_open_image_panel()" title="图片">图片</button>
+                <button type="button" onclick="wp_toggle_emoji_panel()" title="表情">
+                    <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zM8.5 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM7 14h10a5 5 0 0 1-10 0z"/></svg>
+                </button>
                 <button type="button" onclick="wp_exec('insertHorizontalRule')" title="分隔线">—</button>
                 <button type="button" onclick="wp_exec('removeFormat')" title="清除格式">清除格式</button>
                 <button type="button" onclick="wp_exec('undo')" title="撤销">撤销</button>
@@ -336,6 +348,11 @@ $isNew = $post === null;
                 <button type="button" class="insert-item" onclick="wp_open_insert('timeline')">
                     <span class="insert-icon"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a2 2 0 0 1 2 2v3.2l5.5 3.2V17a2 2 0 0 1-2 2h-3v-2h3v-5.8L12 9 6.5 12.2V18h3v2h-3a2 2 0 0 1-2-2v-6.6l5.5-3.2V4a2 2 0 0 1 2-2z"/></svg></span><span>时间线</span>
                 </button>
+            </div>
+
+            <!-- 表情面板（横向滚动 / 拖动） -->
+            <div class="emoji-panel" id="emoji-panel" style="display:none;">
+                <div class="emoji-scroller"></div>
             </div>
 
             <!-- 标题 -->

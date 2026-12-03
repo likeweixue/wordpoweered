@@ -10,13 +10,32 @@ if (isset($category)) {
 } else {
     $archiveSub = '搜索结果';
 }
+$archiveCover = $category['cover'] ?? '';
+if ($archiveCover !== '') {
+    $archiveCover = preg_match('#^https?://#i', $archiveCover) ? $archiveCover : url($archiveCover);
+}
 ?>
-<main class="container">
-    <div class="archive-header">
+<header class="archive-hero<?php echo $archiveCover !== '' ? ' has-cover' : ''; ?>"<?php if ($archiveCover !== ''): ?> style="background-image:url('<?php echo e($archiveCover); ?>');"<?php endif; ?>>
+    <div class="archive-hero-inner">
         <h1><?php echo e($archiveTitle); ?></h1>
         <p><?php echo e($archiveSub); ?></p>
     </div>
+</header>
 
+<?php if (!empty($archiveCategories)): ?>
+<nav class="archive-category-nav">
+    <div class="container archive-category-scroll">
+        <a href="<?php echo url(); ?>">全部</a>
+        <?php foreach ($archiveCategories as $navCategory): ?>
+            <a href="<?php echo url('category/' . rawurlencode($navCategory['slug'])); ?>" class="<?php echo isset($category) && (int)$category['id'] === (int)$navCategory['id'] ? 'active' : ''; ?>">
+                <?php echo e($navCategory['name']); ?>
+            </a>
+        <?php endforeach; ?>
+    </div>
+</nav>
+<?php endif; ?>
+
+<main class="container archive-content">
     <div class="post-grid">
         <div class="post-list">
             <?php if ($posts): ?>

@@ -183,7 +183,7 @@ if ($path === '/' || $path === '/index.php') {
 
 } elseif (preg_match('#^/category/([^/]+)$#', $path, $m)) {
     // 分类归档
-    $category = Category::findBySlug($m[1]);
+    $category = Category::findBySlug(rawurldecode($m[1]));
     if ($category === null) {
         http_response_code(404);
         render_template('header', ['pageTitle' => '分类不存在']);
@@ -197,13 +197,14 @@ if ($path === '/' || $path === '/index.php') {
     $posts = $result['items'];
     $totalPages = max(1, (int)ceil($result['total'] / $perPage));
 
+    $archiveCategories = Category::all();
     render_template('header', ['pageTitle' => $category['name']]);
-    render_template('archive', compact('posts', 'pageNum', 'totalPages', 'category'));
+    render_template('archive', compact('posts', 'pageNum', 'totalPages', 'category', 'archiveCategories'));
     render_template('footer');
 
 } elseif (preg_match('#^/tag/([^/]+)$#', $path, $m)) {
     // 标签归档
-    $tag = Tag::findBySlug($m[1]);
+    $tag = Tag::findBySlug(rawurldecode($m[1]));
     if ($tag === null) {
         http_response_code(404);
         render_template('header', ['pageTitle' => '标签不存在']);
@@ -230,8 +231,9 @@ if ($path === '/' || $path === '/index.php') {
     );
     $totalPages = max(1, (int)ceil($total / $perPage));
 
+    $archiveCategories = Category::all();
     render_template('header', ['pageTitle' => '标签：' . $tag['name']]);
-    render_template('archive', compact('posts', 'pageNum', 'totalPages', 'tag'));
+    render_template('archive', compact('posts', 'pageNum', 'totalPages', 'tag', 'archiveCategories'));
     render_template('footer');
 
 } elseif (preg_match('#^/page/([^/]+)$#', $path, $m)) {

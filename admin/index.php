@@ -52,6 +52,7 @@ $adminNav = [
     '系统' => [
         'overview' => ['概述', 'settings'],
         'settings' => ['系统设置', 'settings'],
+        'plugins'  => ['插件', 'plugin'],
         'users'    => ['用户管理', 'people'],
         'backup'   => ['备份', 'database'],
     ],
@@ -86,6 +87,7 @@ if ($isAdmin) {
 if (Auth::isSuperAdmin()) {
     $allowedPages['users'] = true;
     $allowedPages['backup'] = true;
+    $allowedPages['plugins'] = true;
 }
 
 // 按角色过滤导航菜单
@@ -93,7 +95,7 @@ $roleNavMap = [
     'subscriber' => ['profile', 'dashboard', 'posts'],
     'author'     => ['profile', 'dashboard', 'posts', 'says', 'media', 'comments'],
     'editor'     => ['profile', 'dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'overview'],
-    'admin'      => ['profile', 'dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'users', 'backup', 'overview'],
+    'admin'      => ['profile', 'dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'plugins', 'users', 'backup', 'overview'],
 ];
 $visiblePages = $roleNavMap[$role] ?? ['profile', 'dashboard', 'posts'];
 
