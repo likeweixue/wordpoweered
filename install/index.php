@@ -111,7 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 'install') {
             $configContent = "<?php\nreturn " . var_export([
                 'app' => [
                     'name' => $siteName,
-                    'version' => '1.8.1',
+                    'version' => '1.8.2',
                     'debug' => false,
                     'url' => $baseUrl,
                     'timezone' => 'Asia/Shanghai',
@@ -167,44 +167,51 @@ if (!empty($errors) || $success) {
 <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f5f5; color: #1c1c1c; line-height: 1.6; }
-    .wrap { max-width: 560px; margin: 40px auto; padding: 0 20px; }
-    .logo { text-align: center; margin-bottom: 24px; }
-    .logo h1 { font-size: 26px; font-weight: 700; }
-    .logo p { color: #888; font-size: 13px; }
+    .wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+    /* 顶部白色菜单栏，与前台站点头部保持一致 */
+    .site-header { background: #fff; border-bottom: 1px solid #e5e5e5; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .header-inner { display: flex; align-items: center; height: 64px; gap: 10px; }
+    .brand-mark { width: 34px; height: 34px; background: #1c1c1c; color: #fff; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; }
+    .brand-text { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+    .header-sub { margin-left: auto; font-size: 13px; color: #888; }
+    .page { padding-top: 28px; padding-bottom: 48px; }
     .steps { display: flex; justify-content: center; gap: 8px; margin-bottom: 20px; }
     .step-dot { width: 28px; height: 28px; border-radius: 50%; background: #e5e5e5; color: #888; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
     .step-dot.active { background: #0a7ea4; color: #fff; }
     .step-dot.done { background: #0a7ea4; color: #fff; }
-    .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 28px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 4px; padding: 28px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
     h2 { font-size: 17px; margin-bottom: 18px; }
     .license-intro { font-size: 13px; color: #666; margin-bottom: 14px; }
-    .license-box { background: #fafafa; border: 1px solid #eee; border-radius: 8px; padding: 16px 18px; max-height: 320px; overflow-y: auto; margin-bottom: 20px; }
+    .license-box { background: #fafafa; border: 1px solid #eee; border-radius: 4px; padding: 16px 18px; max-height: 320px; overflow-y: auto; margin-bottom: 20px; }
     .license-box pre { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: #333; }
     .field { margin-bottom: 16px; }
     label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-    input[type=text], input[type=password], input[type=number] { width: 100%; padding: 9px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; }
+    input[type=text], input[type=password], input[type=number] { width: 100%; padding: 9px 12px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 14px; }
     input:focus { outline: none; border-color: #0a7ea4; box-shadow: 0 0 0 2px rgba(10,126,164,.15); }
     .row { display: flex; gap: 12px; }
     .row .field { flex: 1; }
-    .btn { display: block; width: 100%; padding: 11px; background: #0a7ea4; color: #fff; border: none; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none; }
+    .btn { display: block; width: 100%; padding: 11px; background: #0a7ea4; color: #fff; border: none; border-radius: 4px; font-size: 15px; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none; }
     .btn:hover { background: #0b6a88; }
-    .checks { background: #fafafa; border: 1px solid #eee; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; }
+    .checks { background: #fafafa; border: 1px solid #eee; border-radius: 4px; padding: 14px 18px; margin-bottom: 20px; }
     .checks ul { list-style: none; font-size: 13px; }
     .checks li { padding: 2px 0; }
-    .error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 12px 16px; border-radius: 8px; margin-bottom: 18px; font-size: 13px; }
-    .success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 16px; border-radius: 8px; margin-bottom: 18px; font-size: 14px; }
+    .error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 12px 16px; border-radius: 4px; margin-bottom: 18px; font-size: 13px; }
+    .success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 16px; border-radius: 4px; margin-bottom: 18px; font-size: 14px; }
     .success a { color: #0a7ea4; font-weight: 600; }
     .divider { border: none; border-top: 1px solid #eee; margin: 20px 0; }
     .section-title { font-size: 13px; font-weight: 700; color: #666; text-transform: uppercase; letter-spacing: .5px; margin: 20px 0 12px; }
 </style>
 </head>
 <body>
-<div class="wrap">
-    <div class="logo">
-        <h1>Wordpowered</h1>
-        <p>博客系统安装向导</p>
+<header class="site-header">
+    <div class="wrap header-inner">
+        <span class="brand-mark">W</span>
+        <span class="brand-text">Wordpowered</span>
+        <span class="header-sub">安装向导</span>
     </div>
+</header>
 
+<main class="wrap page">
     <?php if (!$success): ?>
     <div class="steps">
         <div class="step-dot <?php echo $view === 'license' ? 'active' : 'done'; ?>">1</div>
@@ -302,6 +309,6 @@ if (!empty($errors) || $success) {
             </form>
         </div>
     <?php endif; ?>
-</div>
+</main>
 </body>
 </html>
