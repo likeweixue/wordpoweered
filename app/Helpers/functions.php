@@ -37,6 +37,10 @@ if (!function_exists('url')) {
     /** 生成站点内绝对 URL */
     function url(string $path = ''): string
     {
+        // 完整外链 / 协议相对地址 / data URI 原样返回，不再拼接站点域名
+        if (preg_match('#^(https?:)?//#i', $path) || str_starts_with($path, 'data:')) {
+            return $path;
+        }
         $base = config('app.url', '');
         if ($base === '') {
             $base = detect_base_url();

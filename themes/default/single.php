@@ -24,8 +24,9 @@ if (preg_match_all('/<h([1-4])[^>]*>(.*?)<\/h\1>/is', $renderedContent, $matches
 <?php
 // 全宽封面 banner（页面最顶部，高度与首页轮播图一致）
 $coverUrl = null;
-if ($post['cover']) {
-    $coverUrl = preg_match('#^https?://#i', $post['cover']) ? $post['cover'] : url($post['cover']);
+// 「不显示封面」设置同时作用于文章页顶部封面
+if ($post['cover'] && setting('show_cover', '1') === '1') {
+    $coverUrl = url($post['cover']);
 }
 $heroHeight = (int)setting('theme_' . setting('theme', 'default') . '_carousel_height', '400');
 ?>

@@ -219,9 +219,75 @@ function wp_preview_yitext(text) {
     return out.join('\n');
 }
 
-// 确认删除
+// ===== 自定义确认 / 提示面板（替代浏览器原生 confirm / alert） =====
+function wp_ensure_dialog(id, showCancel) {
+    var overlay = document.getElementById(id);
+    if (overlay) return overlay;
+    overlay = document.createElement('div');
+    overlay.id = id;
+    overlay.className = 'modal-overlay wp-confirm-overlay';
+    overlay.style.display = 'none';
+    overlay.innerHTML = '<div class="modal wp-confirm-box">' +
+        '<div class="modal-header"><span class="card-title">' + (showCancel ? '操作确认' : '提示') + '</span>' +
+        '<button type="button" class="modal-close" data-x>×</button></div>' +
+        '<div class="modal-body"><div class="wp-confirm-msg"></div></div>' +
+        '<div class="modal-footer">' +
+        (showCancel ? '<button type="button" class="btn btn-secondary" data-cancel>取消</button>' : '') +
+        '<button type="button" class="btn ' + (showCancel ? 'btn-danger' : 'btn-primary') + '" data-ok>' + (showCancel ? '确定' : '知道了') + '</button></div></div>';
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', function (e) {
+        if (e.target === overlay || e.target.closest('[data-x]') || e.target.closest('[data-cancel]')) {
+            overlay.style.display = 'none';
+            overlay._cb = null;
+        } else if (e.target.closest('[data-ok]')) {
+            overlay.style.display = 'none';
+            var cb = overlay._cb;
+            overlay._cb = null;
+            if (typeof cb === 'function') cb();
+        }
+    });
+    return overlay;
+}
+
+// 确认面板：wp_confirm_dialog(message, onConfirm)
+function wp_confirm_dialog(message, onConfirm) {
+    var overlay = wp_ensure_dialog('wp-confirm-overlay', true);
+    overlay.querySelector('.wp-confirm-msg').textContent = message || '确定要删除吗？此操作不可撤销。';
+    overlay._cb = onConfirm;
+    overlay.style.display = 'flex';
+}
+
+// 提示面板：wp_alert(message)
+function wp_alert(message) {
+    var overlay = wp_ensure_dialog('wp-alert-overlay', false);
+    overlay.querySelector('.wp-confirm-msg').textContent = message;
+    overlay._cb = null;
+    overlay.style.display = 'flex';
+}
+
+// 内联 onclick/onsubmit="return wp_confirm('...')" 的自定义确认：
+// 先弹面板并阻止默认行为，用户确认后重入原操作（带标记直接放行）
 function wp_confirm(msg) {
-    return confirm(msg || '确定要删除吗？此操作不可撤销。');
+    var ev = window.event;
+    var el = ev ? (ev.currentTarget || ev.srcElement) : null;
+    if (!el) return false;
+    if (el.dataset && el.dataset.wpConfirmed === '1') {
+        delete el.dataset.wpConfirmed;
+        return true;
+    }
+    wp_confirm_dialog(msg || '确定要删除吗？此操作不可撤销。', function () {
+        if (el.dataset) el.dataset.wpConfirmed = '1';
+        if (el.tagName === 'FORM') {
+            el.submit();
+        } else if (el.tagName === 'A') {
+            window.location.href = el.href;
+        } else {
+            // 提交按钮等：重入 click 以保留按钮 name/value（原生 form.submit 会丢失）
+            el.click();
+        }
+        if (el.dataset) delete el.dataset.wpConfirmed;
+    });
+    return false;
 }
 
 // 插入图片到富文本编辑器
@@ -241,7 +307,7 @@ function wp_copy_url(url, name) {
     input.select();
     document.execCommand('copy');
     document.body.removeChild(input);
-    alert('已复制「' + name + '」的链接：\n' + url);
+    wp_alert('已复制「' + name + '」的链接：\n' + url);
 }
 
 // 全选复选框 + 批量操作栏
@@ -366,7 +432,7 @@ function wp_copy_att_url() {
     if (!input) return;
     input.select();
     document.execCommand('copy');
-    alert('链接已复制');
+    wp_alert('链接已复制');
 }
 function wp_format_bytes(bytes) {
     if (!bytes) return '0 B';
@@ -458,7 +524,7 @@ function wp_confirm_carousel_add() {
         wp_append_carousel_item(list, { url: url, title: title, subtitle: subtitle });
         wp_close_carousel_add();
     } else {
-        alert('请填写链接或选择文件');
+        wp_alert('请填写链接或选择文件');
     }
 }
 
@@ -627,7 +693,7 @@ function wp_apply_cover_url() {
     var nameEl = document.getElementById('cover-file-name');
     if (!urlInput || !preview) return;
     var url = urlInput.value.trim();
-    if (!url) { alert('请输入图床链接'); return; }
+    if (!url) { wp_alert('请输入图床链接'); return; }
     preview.src = url;
     preview.style.display = '';
     wp_show_cover_preview();
@@ -665,19 +731,20 @@ function wp_media_upload_cover() {
 // 封面三点菜单：删除封面
 function wp_clear_cover() {
     wp_close_all_media_menus();
-    if (!confirm('确定删除封面图？')) return;
-    var hidden = document.getElementById('post-cover');
-    if (hidden) hidden.value = '';
-    var file = document.getElementById('cover-file-input');
-    if (file) file.value = '';
-    var preview = document.getElementById('publish-cover-preview');
-    if (preview) { preview.removeAttribute('src'); preview.style.display = 'none'; }
-    var wrap = document.getElementById('media-wrap-cover');
-    if (wrap) wrap.style.display = 'none';
-    var nameEl = document.getElementById('cover-file-name');
-    if (nameEl) nameEl.textContent = '';
-    var urlInput = document.getElementById('cover-url-input');
-    if (urlInput) urlInput.value = '';
+    wp_confirm_dialog('确定删除封面图？', function () {
+        var hidden = document.getElementById('post-cover');
+        if (hidden) hidden.value = '';
+        var file = document.getElementById('cover-file-input');
+        if (file) file.value = '';
+        var preview = document.getElementById('publish-cover-preview');
+        if (preview) { preview.removeAttribute('src'); preview.style.display = 'none'; }
+        var wrap = document.getElementById('media-wrap-cover');
+        if (wrap) wrap.style.display = 'none';
+        var nameEl = document.getElementById('cover-file-name');
+        if (nameEl) nameEl.textContent = '';
+        var urlInput = document.getElementById('cover-url-input');
+        if (urlInput) urlInput.value = '';
+    });
 }
 
 // ===== 标签回车创建 =====
@@ -704,9 +771,9 @@ function wp_bind_tag_create() {
                     wp_add_tag_pill(res.id, res.name);
                     input.value = '';
                 } else {
-                    alert(res.error || '创建失败');
+                    wp_alert(res.error || '创建失败');
                 }
-            }).catch(function () { alert('创建失败'); });
+            }).catch(function () { wp_alert('创建失败'); });
         }
     });
 }
@@ -1238,7 +1305,7 @@ function wp_confirm_url_panel() {
     var input = document.getElementById('url-panel-input');
     var text = document.getElementById('url-panel-text');
     var url = input ? input.value.trim() : '';
-    if (!url) { alert('请输入地址'); return; }
+    if (!url) { wp_alert('请输入地址'); return; }
 
     // 如果有占位符目标，替换占位符
     if (window._wp_ph_target) {
@@ -1394,7 +1461,7 @@ function wp_insert_timeline() {
             items.push({ date: date, title: title, content: content });
         }
     });
-    if (items.length === 0) { alert('请至少添加一条时间线条目'); return; }
+    if (items.length === 0) { wp_alert('请至少添加一条时间线条目'); return; }
     var html = wp_build_timeline_html(direction, items);
     wp_insert_text(html);
     wp_close_insert();
@@ -1580,10 +1647,10 @@ function wp_upload_ph_file(ph, file) {
             if (res.ok && res.url) {
                 wp_replace_ph(ph, res.url);
             } else {
-                alert(res.error || '上传失败');
+                wp_alert(res.error || '上传失败');
             }
         })
-        .catch(function () { alert('上传失败'); });
+        .catch(function () { wp_alert('上传失败'); });
 }
 
 // 替换占位符为实际内容
@@ -1632,7 +1699,7 @@ function wp_confirm_insert() {
             wp_close_insert();
             return;
         }
-        if (!u) { alert('请填写链接地址或选择文件'); return; }
+        if (!u) { wp_alert('请填写链接地址或选择文件'); return; }
 
         var markup = wp_build_insert_markup(type, u, d, mode);
         wp_insert_text(markup);
@@ -1655,10 +1722,10 @@ function wp_upload_and_insert(file, type, desc) {
                 var markup = wp_build_insert_markup(type, res.url, desc || file.name, wp_current_mode);
                 wp_insert_text(markup);
             } else {
-                alert(res.error || '上传失败');
+                wp_alert(res.error || '上传失败');
             }
         })
-        .catch(function () { alert('上传失败'); });
+        .catch(function () { wp_alert('上传失败'); });
 }
 
 // 根据类型和语法模式生成插入标记
@@ -1863,7 +1930,7 @@ function wp_apply_media_url(name, hiddenId, previewId, url) {
         if (!input) return;
         url = input.value.trim();
     }
-    if (!url) { alert('请输入图片链接'); return; }
+    if (!url) { wp_alert('请输入图片链接'); return; }
     var hidden = document.getElementById(hiddenId);
     if (hidden) hidden.value = url;
     var preview = document.getElementById(previewId);
@@ -1931,18 +1998,19 @@ function wp_media_link(name) {
 
 function wp_media_delete(name) {
     wp_close_all_media_menus();
-    if (!confirm('确定删除该图片？')) return;
-    var hidden = document.getElementById(name + '-input');
-    if (hidden) hidden.value = '';
-    var file = document.getElementById('media-file-' + name);
-    if (file) file.value = '';
-    var preview = document.getElementById('media-preview-' + name);
-    if (preview) { preview.removeAttribute('src'); preview.style.display = 'none'; }
-    var nameEl = document.getElementById('media-name-' + name);
-    if (nameEl) nameEl.textContent = '';
-    var row = document.getElementById('upload-link-row-' + name);
-    if (row) row.style.display = 'none';
-    wp_media_sync_state(name);
+    wp_confirm_dialog('确定删除该图片？', function () {
+        var hidden = document.getElementById(name + '-input');
+        if (hidden) hidden.value = '';
+        var file = document.getElementById('media-file-' + name);
+        if (file) file.value = '';
+        var preview = document.getElementById('media-preview-' + name);
+        if (preview) { preview.removeAttribute('src'); preview.style.display = 'none'; }
+        var nameEl = document.getElementById('media-name-' + name);
+        if (nameEl) nameEl.textContent = '';
+        var row = document.getElementById('upload-link-row-' + name);
+        if (row) row.style.display = 'none';
+        wp_media_sync_state(name);
+    });
 }
 
 /* ==================================================================
@@ -2285,7 +2353,7 @@ function wp_img_link_dialog(img) {
     document.body.appendChild(box);
     box.querySelector('#img-replace-ok').addEventListener('click', function () {
         var url = box.querySelector('#img-replace-url').value.trim();
-        if (!url) { alert('请输入图片地址'); return; }
+        if (!url) { wp_alert('请输入图片地址'); return; }
         img.src = url;
         box.remove();
         wp_position_img_overlay();
@@ -2316,10 +2384,10 @@ function wp_img_upload_replace(img) {
                     wp_position_img_overlay();
                     wp_remember_editor_selection();
                 } else {
-                    alert(res.error || '上传失败');
+                    wp_alert(res.error || '上传失败');
                 }
             })
-            .catch(function () { alert('上传失败'); })
+            .catch(function () { wp_alert('上传失败'); })
             .finally(function () { input.remove(); });
     });
     input.click();

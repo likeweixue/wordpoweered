@@ -370,8 +370,8 @@ function wp_menu_save_order() {
         body: fd,
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
     }).then(function (r) { return r.json(); }).then(function (res) {
-        if (!res.ok) alert('保存失败');
-    }).catch(function () { alert('保存失败'); });
+        if (!res.ok) wp_alert('保存失败');
+    }).catch(function () { wp_alert('保存失败'); });
 }
 
 function wp_find_parent(rows, currentIndex, currentLevel) {

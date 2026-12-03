@@ -1091,6 +1091,16 @@ button.theme-tab { border: none; background: none; font-family: inherit; line-he
 .go-front { display: inline-flex; align-items: center; color: #aaa; vertical-align: middle; margin-left: 4px; }
 .go-front:hover { color: var(--cf-primary); }
 
+/* 文章列表封面缩略图：上下贴近行边缘、固定宽度不撑宽表格 */
+.data-table td.col-cover { width: 64px; padding: 0 4px; }
+.col-cover img { display: block; width: 56px; height: 38px; object-fit: cover; border-radius: 2px; }
+
+/* ===== 自定义确认 / 提示面板（替代浏览器原生 confirm/alert） ===== */
+.wp-confirm-overlay { z-index: 3000; }
+.wp-confirm-box { width: 380px; max-width: calc(100vw - 40px); }
+.wp-confirm-msg { font-size: 14px; line-height: 1.7; color: #1c1c1e; word-break: break-word; }
+
+
 /* ===== 编辑器字号面板 ===== */
 .size-panel {
     display: flex; align-items: center; gap: 4px; flex-wrap: wrap;

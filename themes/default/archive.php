@@ -41,9 +41,9 @@ if ($archiveCover !== '') {
             <?php if ($posts): ?>
                 <?php foreach ($posts as $post): ?>
                     <article class="post-card">
-                        <?php if ($post['cover']): ?>
+                        <?php if ($post['cover'] && setting('show_cover', '1') === '1'): ?>
                             <a href="<?php echo url('article/' . $post['slug']); ?>" class="post-cover">
-                                <img src="<?php echo url($post['cover']); ?>" alt="<?php echo e($post['title']); ?>">
+                                <img src="<?php echo e(url($post['cover'])); ?>" alt="<?php echo e($post['title']); ?>">
                             </a>
                         <?php endif; ?>
                         <div class="post-body">

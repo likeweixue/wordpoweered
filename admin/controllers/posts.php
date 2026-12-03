@@ -140,6 +140,7 @@ ob_start();
                 <thead>
                     <tr>
                         <th style="width:36px;"><input type="checkbox" id="select-all"></th>
+                        <th style="width:64px;">封面</th>
                         <th>标题</th>
                         <th>分类</th>
                         <th>状态</th>
@@ -152,6 +153,7 @@ ob_start();
                 <?php foreach ($posts as $p): ?>
                     <tr>
                         <td><input type="checkbox" name="ids[]" value="<?php echo $p['id']; ?>" class="row-checkbox"></td>
+                        <td class="col-cover"><?php if ($p['cover']): ?><img src="<?php echo e(url($p['cover'])); ?>" alt="" loading="lazy"><?php endif; ?></td>
                         <td>
                             <?php
                             if ($p['status'] !== 'published') {
@@ -164,7 +166,6 @@ ob_start();
                             ?>
                             <span class="status-dot <?php echo $dotClass; ?>" title="<?php echo e($dotTitle); ?>"></span>
                             <a href="<?php echo url('admin/index.php?page=post_edit&id=' . $p['id'] . $selfSuffix); ?>"><?php echo e($p['title']); ?></a>
-                            <?php if ($p['cover']): ?><span style="color:#f6821f; font-size:12px;">🖼</span><?php endif; ?>
                             <?php if ($p['status'] === 'published'): ?>
                                 <a href="<?php echo url('article/' . e($p['slug'])); ?>" target="_blank" class="title-arrow" title="查看前台页面">
                                     <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M14 4h6v6h-2V7.4l-8.3 8.3-1.4-1.4L16.6 6H14V4zM4 20h16v-2H4v2z"/></svg>
