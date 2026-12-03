@@ -17,6 +17,46 @@ use App\Models\Comment;
 use App\Core\Markdown;
 use App\Core\Csrf;
 
+// 渲染分类归档（/category/{slug} 与短链 /{slug} 共用）
+function render_category_archive(array $category): void
+{
+    $perPage = (int)setting('posts_per_page', '10');
+    $pageNum = max(1, (int)($_GET['p'] ?? 1));
+    $result = Post::paginate($pageNum, $perPage, 'published', $category['id']);
+    $posts = $result['items'];
+    $totalPages = max(1, (int)ceil($result['total'] / $perPage));
+    $archiveCategories = Category::all();
+    render_template('header', ['pageTitle' => $category['name']]);
+    render_template('archive', compact('posts', 'pageNum', 'totalPages', 'category', 'archiveCategories'));
+    render_template('footer');
+}
+
+// 渲染标签归档（/tag/{slug} 与短链 /{slug} 共用）
+function render_tag_archive(array $tag): void
+{
+    $perPage = (int)setting('posts_per_page', '10');
+    $pageNum = max(1, (int)($_GET['p'] ?? 1));
+    $total = (int)\App\Core\Database::fetch(
+        "SELECT COUNT(*) AS c FROM post_tag pt JOIN posts p ON p.id = pt.post_id WHERE pt.tag_id = ? AND p.status = 'published'",
+        [$tag['id']]
+    )['c'];
+    $offset = ($pageNum - 1) * $perPage;
+    $posts = \App\Core\Database::fetchAll(
+        "SELECT p.*, c.name AS category_name, c.slug AS category_slug
+         FROM post_tag pt
+         JOIN posts p ON p.id = pt.post_id
+         LEFT JOIN categories c ON p.category_id = c.id
+         WHERE pt.tag_id = ? AND p.status = 'published'
+         ORDER BY p.created_at DESC LIMIT $perPage OFFSET $offset",
+        [$tag['id']]
+    );
+    $totalPages = max(1, (int)ceil($total / $perPage));
+    $archiveCategories = Category::all();
+    render_template('header', ['pageTitle' => '标签：' . $tag['name']]);
+    render_template('archive', compact('posts', 'pageNum', 'totalPages', 'tag', 'archiveCategories'));
+    render_template('footer');
+}
+
 if (!is_installed()) {
     header('Location: ' . url('install/'));
     exit;
@@ -191,16 +231,7 @@ if ($path === '/' || $path === '/index.php') {
         render_template('footer');
         exit;
     }
-    $perPage = (int)setting('posts_per_page', '10');
-    $pageNum = max(1, (int)($_GET['p'] ?? 1));
-    $result = Post::paginate($pageNum, $perPage, 'published', $category['id']);
-    $posts = $result['items'];
-    $totalPages = max(1, (int)ceil($result['total'] / $perPage));
-
-    $archiveCategories = Category::all();
-    render_template('header', ['pageTitle' => $category['name']]);
-    render_template('archive', compact('posts', 'pageNum', 'totalPages', 'category', 'archiveCategories'));
-    render_template('footer');
+    render_category_archive($category);
 
 } elseif (preg_match('#^/tag/([^/]+)$#', $path, $m)) {
     // 标签归档
@@ -212,29 +243,7 @@ if ($path === '/' || $path === '/index.php') {
         render_template('footer');
         exit;
     }
-    // 通过 post_tag 查询
-    $perPage = (int)setting('posts_per_page', '10');
-    $pageNum = max(1, (int)($_GET['p'] ?? 1));
-    $total = (int)\App\Core\Database::fetch(
-        "SELECT COUNT(*) AS c FROM post_tag pt JOIN posts p ON p.id = pt.post_id WHERE pt.tag_id = ? AND p.status = 'published'",
-        [$tag['id']]
-    )['c'];
-    $offset = ($pageNum - 1) * $perPage;
-    $posts = \App\Core\Database::fetchAll(
-        "SELECT p.*, c.name AS category_name, c.slug AS category_slug
-         FROM post_tag pt
-         JOIN posts p ON p.id = pt.post_id
-         LEFT JOIN categories c ON p.category_id = c.id
-         WHERE pt.tag_id = ? AND p.status = 'published'
-         ORDER BY p.created_at DESC LIMIT $perPage OFFSET $offset",
-        [$tag['id']]
-    );
-    $totalPages = max(1, (int)ceil($total / $perPage));
-
-    $archiveCategories = Category::all();
-    render_template('header', ['pageTitle' => '标签：' . $tag['name']]);
-    render_template('archive', compact('posts', 'pageNum', 'totalPages', 'tag', 'archiveCategories'));
-    render_template('footer');
+    render_tag_archive($tag);
 
 } elseif (preg_match('#^/page/([^/]+)$#', $path, $m)) {
     // 独立页面
@@ -275,9 +284,25 @@ if ($path === '/' || $path === '/index.php') {
     render_template('archive', compact('posts', 'pageNum', 'totalPages', 'q'));
     render_template('footer');
 
+} elseif (preg_match('#^/([^/]+)$#', $path, $m)) {
+    // 短链：/{分类别名} 或 /{标签别名}（前面所有精确路由优先，互不影响）
+    $slug = rawurldecode($m[1]);
+    $shortCategory = Category::findBySlug($slug);
+    if ($shortCategory !== null) {
+        render_category_archive($shortCategory);
+    } else {
+        $shortTag = Tag::findBySlug($slug);
+        if ($shortTag !== null) {
+            render_tag_archive($shortTag);
+        } else {
+            http_response_code(404);
+            render_template('header', ['pageTitle' => '页面不存在']);
+            echo '<div class="container"><div class="not-found"><h2>404</h2><p>页面不存在。</p><a href="' . url() . '">返回首页</a></div></div>';
+            render_template('footer');
+        }
+    }
+
 } else {
-    http_response_code(404);
-    render_template('header', ['pageTitle' => '页面不存在']);
     echo '<div class="container"><div class="not-found"><h2>404</h2><p>页面不存在。</p><a href="' . url() . '">返回首页</a></div></div>';
     render_template('footer');
 }

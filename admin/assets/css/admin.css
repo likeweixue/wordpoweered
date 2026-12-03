@@ -1086,3 +1086,26 @@ button.theme-tab { border: none; background: none; font-family: inherit; line-he
 #wp-img-menu button:hover { background: #f5f5f5; }
 #wp-img-menu button.danger { color: #b91c1c; }
 #wp-img-menu button.danger:hover { background: #fdebec; }
+
+/* 分类/标签名称旁的前台跳转箭头 */
+.go-front { display: inline-flex; align-items: center; color: #aaa; vertical-align: middle; margin-left: 4px; }
+.go-front:hover { color: var(--cf-primary); }
+
+/* ===== 编辑器字号面板 ===== */
+.size-panel {
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+    padding: 10px 12px; background: #fff; border: 1px solid #e5e5e5; border-top: none;
+    border-radius: 0 0 4px 4px;
+}
+.size-panel-label { font-size: 12px; color: #999; margin-right: 6px; }
+.size-item {
+    min-width: 34px; padding: 5px 8px; border: 1px solid #d9d9d9; background: #fff;
+    border-radius: 2px; cursor: pointer; font-size: 13px; color: #1c1c1e;
+}
+.size-item:hover { background: #f5f5f5; }
+
+/* 浮动工具栏的标题级别选择行 */
+#wp-bubble-toolbar .bubble-h-row {
+    display: none; align-items: center; gap: 2px; margin-left: 4px;
+}
+#wp-bubble-toolbar .bubble-h-row.open { display: inline-flex; }

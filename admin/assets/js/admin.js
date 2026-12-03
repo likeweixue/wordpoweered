@@ -947,7 +947,7 @@ document.addEventListener('click', function (e) {
 
 // 工具栏按钮不抢走正文焦点，避免插入位置跳回开头
 document.addEventListener('mousedown', function (e) {
-    if (e.target.closest('.editor-body-wrap .toolbar button, .editor-body-wrap .emoji-panel button, .editor-body-wrap .color-panel button, .editor-body-wrap .color-panel label')) {
+    if (e.target.closest('.editor-body-wrap .toolbar button, .editor-body-wrap .emoji-panel button, .editor-body-wrap .color-panel button, .editor-body-wrap .color-panel label, .editor-body-wrap .size-panel button')) {
         e.preventDefault();
     }
 });
@@ -2001,14 +2001,17 @@ function wp_ensure_bubble() {
         ['加粗', "wp_exec('bold')", '<strong>B</strong>'],
         ['斜体', "wp_exec('italic')", '<em>I</em>'],
         ['下划线', "wp_exec('underline')", '<u>U</u>'],
-        ['删除线', "wp_exec('strikeThrough')", '<s>S</s>'],
-        ['链接', 'wp_open_link_panel()', '链接'],
-        ['清除格式', "wp_exec('removeFormat')", '清除']
+        ['删除线', "wp_exec('strikeThrough')", '<s>S</s>']
     ];
-    var html = '';
+    // H（标题）按钮在加粗左边
+    var html = '<button type="button" title="标题" onclick="wp_bubble_toggle_row(\'h\')"><strong>H</strong></button>';
     btns.forEach(function (b) {
         html += '<button type="button" title="' + b[0] + '" onclick="' + b[1] + '">' + b[2] + '</button>';
     });
+    // 字号按钮在删除线右边
+    html += '<button type="button" title="字号" onclick="wp_bubble_toggle_row(\'size\')">A<sup>+</sup></button>';
+    html += '<button type="button" title="链接" onclick="wp_open_link_panel()">链接</button>';
+    html += '<button type="button" title="清除格式" onclick="wp_exec(\'removeFormat\')">清除</button>';
     // 字体颜色 / 高亮 快捷色点
     html += '<span class="bubble-divider"></span>';
     ['#e5484d', '#f6821f', '#3b82f6', '#1c1c1e'].forEach(function (c) {
@@ -2017,6 +2020,20 @@ function wp_ensure_bubble() {
     ['#fef08a', '#bbf7d0', '#bfdbfe', '#fecaca'].forEach(function (c) {
         html += '<button type="button" class="bubble-mark" title="高亮" style="background:' + c + ';" onclick="wp_apply_editor_color(\'back\',\'' + c + '\')"></button>';
     });
+    // 标题级别行（H1-H6 / 正文）
+    var hRow = '<span class="bubble-h-row" data-row="h">';
+    for (var hl = 1; hl <= 6; hl++) {
+        hRow += '<button type="button" onclick="wp_bubble_set_heading(' + hl + ')">H' + hl + '</button>';
+    }
+    hRow += '<button type="button" title="正文" onclick="wp_bubble_set_heading(0)">正文</button></span>';
+    html += hRow;
+    // 字号行
+    var sRow = '<span class="bubble-h-row" data-row="size">';
+    [12, 14, 16, 18, 20, 24, 28, 32].forEach(function (s) {
+        sRow += '<button type="button" onclick="wp_bubble_set_size(' + s + ')">' + s + '</button>';
+    });
+    sRow += '</span>';
+    html += sRow;
     wp_bubble.innerHTML = html;
     // 不抢走选区焦点
     wp_bubble.addEventListener('mousedown', function (e) { e.preventDefault(); });
@@ -2026,6 +2043,69 @@ function wp_ensure_bubble() {
 
 function wp_hide_bubble() {
     if (wp_bubble) wp_bubble.style.display = 'none';
+}
+
+// 浮动工具栏：展开/收起标题行或字号行（互斥）
+function wp_bubble_toggle_row(row) {
+    if (!wp_bubble) return;
+    wp_bubble.querySelectorAll('.bubble-h-row').forEach(function (r) {
+        r.classList.toggle('open', r.getAttribute('data-row') === row && !r.classList.contains('open'));
+    });
+    wp_update_bubble();
+}
+
+function wp_bubble_close_rows() {
+    if (!wp_bubble) return;
+    wp_bubble.querySelectorAll('.bubble-h-row').forEach(function (r) { r.classList.remove('open'); });
+}
+
+function wp_bubble_set_heading(level) {
+    if (level === 0) {
+        wp_restore_editor_selection();
+        document.execCommand('formatBlock', false, '<p>');
+    } else {
+        wp_set_heading(level);
+    }
+    wp_bubble_close_rows();
+    wp_remember_editor_selection();
+    wp_update_bubble();
+}
+
+function wp_bubble_set_size(px) {
+    wp_apply_font_size(px);
+    wp_bubble_close_rows();
+    wp_update_bubble();
+}
+
+// 设置字号：借 execCommand fontSize=7 占位，再替换为真实的 span font-size
+function wp_apply_font_size(px) {
+    var rich = document.getElementById('rich-editor');
+    if (!rich) return;
+    wp_restore_editor_selection();
+    document.execCommand('fontSize', false, '7');
+    rich.querySelectorAll('font[size="7"]').forEach(function (font) {
+        var span = document.createElement('span');
+        span.style.fontSize = px + 'px';
+        span.innerHTML = font.innerHTML;
+        font.replaceWith(span);
+    });
+    wp_remember_editor_selection();
+}
+
+// 主工具栏字号面板
+function wp_toggle_size_panel() {
+    var panel = document.getElementById('size-panel');
+    if (!panel) return;
+    if (panel.style.display !== 'none') { panel.style.display = 'none'; return; }
+    var html = '<span class="size-panel-label">字号</span>';
+    [12, 14, 16, 18, 20, 24, 28, 32].forEach(function (s) {
+        html += '<button type="button" class="size-item" onclick="wp_apply_font_size(' + s + ');">' + s + 'px</button>';
+    });
+    panel.innerHTML = html;
+    panel.style.display = 'flex';
+    // 关闭其他工具栏面板
+    var cp = document.getElementById('color-panel'); if (cp) cp.style.display = 'none';
+    var hp = document.getElementById('heading-panel'); if (hp) hp.style.display = 'none';
 }
 
 function wp_update_bubble() {

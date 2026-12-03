@@ -74,7 +74,7 @@ ob_start();
             <tbody>
             <?php foreach ($tags as $t): ?>
                 <tr>
-                    <td><span class="badge badge-orange"># <?php echo e($t['name']); ?></span></td>
+                    <td><span class="badge badge-orange"># <?php echo e($t['name']); ?></span> <a href="<?php echo url('tag/' . rawurlencode($t['slug'])); ?>" target="_blank" class="go-front" title="打开前台标签"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M14 3h7v7h-2V6.41l-9.29 9.3-1.42-1.42 9.3-9.29H14V3zM5 5h6v2H7v10h10v-4h2v6H5V5z"/></svg></a></td>
                     <td><code><?php echo e($t['slug']); ?></code></td>
                     <td><?php echo $t['post_count']; ?></td>
                     <td class="actions">

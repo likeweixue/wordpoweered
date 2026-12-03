@@ -282,6 +282,9 @@ $isNew = $post === null;
                 <button type="button" onclick="wp_exec('italic')" title="斜体"><em>I</em></button>
                 <button type="button" onclick="wp_exec('underline')" title="下划线"><u>U</u></button>
                 <button type="button" onclick="wp_exec('strikeThrough')" title="删除线"><s>S</s></button>
+                <button type="button" onclick="wp_toggle_size_panel()" title="字号">A<sup>+</sup></button>
+                <button type="button" onclick="wp_exec('superscript')" title="上角标">x<sup>2</sup></button>
+                <button type="button" onclick="wp_exec('subscript')" title="下角标">x<sub>2</sub></button>
                 <button type="button" onclick="wp_exec('insertUnorderedList')" title="无序列表">• 列表</button>
                 <button type="button" onclick="wp_exec('insertOrderedList')" title="有序列表">1. 列表</button>
                 <button type="button" onclick="wp_exec('justifyLeft')" title="居左">
@@ -336,6 +339,9 @@ $isNew = $post === null;
 
             <!-- 颜色面板（字体颜色 / 背景高亮） -->
             <div class="color-panel" id="color-panel" style="display:none;"></div>
+
+            <!-- 字号面板 -->
+            <div class="size-panel" id="size-panel" style="display:none;"></div>
 
             <!-- 插入面板（二级工具栏） -->
             <div class="insert-panel" id="insert-panel" style="display:none;">

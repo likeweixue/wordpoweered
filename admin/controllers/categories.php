@@ -113,7 +113,7 @@ ob_start();
             <tbody>
             <?php foreach ($categories as $c): ?>
                 <tr>
-                    <td><?php echo e($c['name']); ?></td>
+                    <td><?php echo e($c['name']); ?> <a href="<?php echo url('category/' . rawurlencode($c['slug'])); ?>" target="_blank" class="go-front" title="打开前台分类"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M14 3h7v7h-2V6.41l-9.29 9.3-1.42-1.42 9.3-9.29H14V3zM5 5h6v2H7v10h10v-4h2v6H5V5z"/></svg></a></td>
                     <td><?php if (!empty($c['cover'])): ?><img src="<?php echo e(preg_match('#^https?://#i', $c['cover']) ? $c['cover'] : url($c['cover'])); ?>" alt="" style="width:72px;height:40px;object-fit:cover;border-radius:2px;"><?php else: ?>—<?php endif; ?></td>
                     <td><a href="<?php echo url('category/' . rawurlencode($c['slug'])); ?>" target="_blank" title="打开分类前台"><code><?php echo e($c['slug']); ?></code></a></td>
                     <td><?php echo e($c['description'] ?? ''); ?></td>
