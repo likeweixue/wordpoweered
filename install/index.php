@@ -2,6 +2,10 @@
 /**
  * Wordpowered 安装向导
  * 访问 /install/ 完成安装。
+ *
+ * 流程：
+ *   第 1 步：展示 MIT 许可证（仅阅读，无需勾选同意）→ 点击「下一步」
+ *   第 2 步：环境检查 + 数据库/站点/管理员信息 → 开始安装
  */
 
 declare(strict_types=1);
@@ -18,6 +22,15 @@ $installed = !empty($cfg['db']['database']);
 
 if ($installed && !isset($_GET['force'])) {
     die('系统已安装。如需重新安装，请删除 config/config.php 后重试，或访问 ?force=1。');
+}
+
+// 读取 MIT 许可证原文
+$licenseText = '';
+if (is_file(WP_ROOT . '/LICENSE')) {
+    $licenseText = (string)file_get_contents(WP_ROOT . '/LICENSE');
+}
+if (trim($licenseText) === '') {
+    $licenseText = "MIT License\n\nCopyright (c) 2026 machnagsheng\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n";
 }
 
 $errors = [];
@@ -98,7 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 'install') {
             $configContent = "<?php\nreturn " . var_export([
                 'app' => [
                     'name' => $siteName,
-                    'version' => '1.0.0',
+                    'version' => '1.8.1',
                     'debug' => false,
                     'url' => $baseUrl,
                     'timezone' => 'Asia/Shanghai',
@@ -138,6 +151,12 @@ function check_item(bool $ok, string $label): string
     $icon = $ok ? '<span style="color:#0a7ea4">✓</span>' : '<span style="color:#e5484d">✗</span>';
     return '<li>' . $icon . ' ' . htmlspecialchars($label) . '</li>';
 }
+
+// 当前视图：默认许可证页；?step=install 显示安装表单；提交出错或成功时停留在安装页
+$view = ($_GET['step'] ?? '') === 'install' ? 'install' : 'license';
+if (!empty($errors) || $success) {
+    $view = 'install';
+}
 ?>
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -152,15 +171,22 @@ function check_item(bool $ok, string $label): string
     .logo { text-align: center; margin-bottom: 24px; }
     .logo h1 { font-size: 26px; font-weight: 700; }
     .logo p { color: #888; font-size: 13px; }
+    .steps { display: flex; justify-content: center; gap: 8px; margin-bottom: 20px; }
+    .step-dot { width: 28px; height: 28px; border-radius: 50%; background: #e5e5e5; color: #888; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+    .step-dot.active { background: #0a7ea4; color: #fff; }
+    .step-dot.done { background: #0a7ea4; color: #fff; }
     .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 28px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
     h2 { font-size: 17px; margin-bottom: 18px; }
+    .license-intro { font-size: 13px; color: #666; margin-bottom: 14px; }
+    .license-box { background: #fafafa; border: 1px solid #eee; border-radius: 8px; padding: 16px 18px; max-height: 320px; overflow-y: auto; margin-bottom: 20px; }
+    .license-box pre { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: #333; }
     .field { margin-bottom: 16px; }
     label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
     input[type=text], input[type=password], input[type=number] { width: 100%; padding: 9px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; }
     input:focus { outline: none; border-color: #0a7ea4; box-shadow: 0 0 0 2px rgba(10,126,164,.15); }
     .row { display: flex; gap: 12px; }
     .row .field { flex: 1; }
-    .btn { display: block; width: 100%; padding: 11px; background: #0a7ea4; color: #fff; border: none; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .btn { display: block; width: 100%; padding: 11px; background: #0a7ea4; color: #fff; border: none; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none; }
     .btn:hover { background: #0b6a88; }
     .checks { background: #fafafa; border: 1px solid #eee; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; }
     .checks ul { list-style: none; font-size: 13px; }
@@ -179,6 +205,13 @@ function check_item(bool $ok, string $label): string
         <p>博客系统安装向导</p>
     </div>
 
+    <?php if (!$success): ?>
+    <div class="steps">
+        <div class="step-dot <?php echo $view === 'license' ? 'active' : 'done'; ?>">1</div>
+        <div class="step-dot <?php echo $view === 'install' ? 'active' : ''; ?>">2</div>
+    </div>
+    <?php endif; ?>
+
     <?php if ($success): ?>
         <div class="card">
             <div class="success">
@@ -188,6 +221,15 @@ function check_item(bool $ok, string $label): string
                 &nbsp;|&nbsp;
                 <a href="<?php echo htmlspecialchars($baseUrl ?? ''); ?>/admin/">进入后台 →</a>
             </div>
+        </div>
+    <?php elseif ($view === 'license'): ?>
+        <div class="card">
+            <h2>软件许可协议</h2>
+            <p class="license-intro">请阅读以下 MIT 许可证内容。本软件以 MIT 协议开源，阅读后点击「下一步」即可继续安装。</p>
+            <div class="license-box">
+                <pre><?php echo htmlspecialchars($licenseText); ?></pre>
+            </div>
+            <a href="?step=install" class="btn">下一步 →</a>
         </div>
     <?php else: ?>
         <div class="card">
@@ -208,7 +250,7 @@ function check_item(bool $ok, string $label): string
                 <div class="error"><?php echo implode('<br>', array_map('htmlspecialchars', $errors)); ?></div>
             <?php endif; ?>
 
-            <form method="post" action="">
+            <form method="post" action="?step=install">
                 <input type="hidden" name="step" value="install">
                 <div class="section-title">数据库设置</div>
                 <div class="row">

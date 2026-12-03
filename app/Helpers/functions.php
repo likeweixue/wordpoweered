@@ -40,16 +40,39 @@ if (!function_exists('url')) {
         $base = config('app.url', '');
         if ($base === '') {
             $base = detect_base_url();
+        } else {
+            // 反代 / SSL 终止场景下，用当前请求的协议与主机覆盖配置值，
+            // 避免配置里写死 http:// 导致 CSS/JS 被当作混合内容拦截、或跳转错误。
+            $base = normalize_base_url($base);
         }
         return rtrim($base, '/') . '/' . ltrim($path, '/');
+    }
+}
+
+if (!function_exists('normalize_base_url')) {
+    /** 用运行时探测到的协议+主机替换配置 base 的协议+主机，保留子路径 */
+    function normalize_base_url(string $base): string
+    {
+        $runtime = detect_base_url(); // scheme://host
+        $parts = parse_url($base);
+        $path = $parts['path'] ?? '';
+        return rtrim($runtime, '/') . '/' . ltrim($path, '/');
     }
 }
 
 if (!function_exists('detect_base_url')) {
     function detect_base_url(): string
     {
-        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $scheme = 'http';
+        if (
+            (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+            || (($_SERVER['HTTP_X_FORWARDED_SSL'] ?? '') === 'on')
+            || (string)($_SERVER['SERVER_PORT'] ?? '') === '443'
+        ) {
+            $scheme = 'https';
+        }
+        $host = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? $_SERVER['HTTP_HOST'] ?? 'localhost';
         // 站点根目录（项目根），不包含 public/ 子路径
         return $scheme . '://' . $host;
     }

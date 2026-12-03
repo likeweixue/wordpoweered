@@ -1,45 +1,64 @@
-# Wordpowered Nginx 配置示例
-# 将 root 指向 public/ 目录
+# Wordpowered Nginx / OpenResty 配置示例
+#
+# 适用场景：站点根目录（root）直接指向项目根目录（1Panel 默认方式）。
+# 项目根下的 index.php 会在未安装时自动跳转到 /install/，已安装时转发前台路由。
+#
+# 部署后请将下面的 root 与 server_name 替换为实际路径与域名。
 
 server {
     listen 80;
+    # 若启用 HTTPS，改为 listen 443 ssl; 并配置证书
     server_name example.com;
 
-    root /www/sites/example.com/public;
-    index index.php;
+    # 1Panel 默认站点目录，指向项目根（不是 public/）
+    root /opt/1panel/apps/openresty/openresty/www/sites/example.com/index;
+    index index.php index.html;
 
-    # 静态文件缓存
-    location ~* \.(jpg|jpeg|png|gif|webp|svg|css|js|ico)$ {
+    # 静态资源（主题样式/脚本/图片等）直接返回
+    location ~* \.(jpg|jpeg|png|gif|webp|svg|css|js|ico|woff2?|ttf|eot)$ {
+        try_files $uri =404;
         expires 30d;
         add_header Cache-Control "public, immutable";
     }
 
-    # 上传文件目录
-    location /uploads/ {
+    # 上传文件：URL 以 /uploads/ 开头，实际存放在 public/uploads/
+    location ^~ /uploads/ {
+        alias /opt/1panel/apps/openresty/openresty/www/sites/example.com/index/public/uploads/;
         expires 7d;
     }
 
+    # 安装向导（安装完成后建议删除 install/ 目录）
+    location ^~ /install/ {
+        try_files $uri $uri/ /install/index.php?$query_string;
+    }
+
+    # 后台
+    location ^~ /admin/ {
+        try_files $uri $uri/ /admin/index.php?$query_string;
+    }
+
+    # 前台路由：其余请求统一交给项目根 index.php
     location / {
         try_files $uri $uri/ /index.php?$query_string;
     }
 
-    # 后台入口
-    location /admin/ {
-        try_files $uri $uri/ /admin/index.php?$query_string;
-    }
-
+    # PHP 处理
     location ~ \.php$ {
+        try_files $uri =404;
         include fastcgi_params;
-        fastcgi_pass 127.0.0.1:9000;   # 或 unix:/run/php/php8.0-fpm.sock
+        fastcgi_pass 127.0.0.1:9000;          # 或 unix:/run/php/php8.x-fpm.sock
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         fastcgi_index index.php;
+        # 让 PHP 识别 HTTPS（HTTPS 终止在本机时），避免生成 http:// 的资源地址
+        fastcgi_param HTTPS $https if_not_empty;
+        fastcgi_param HTTP_X_FORWARDED_PROTO $scheme if_not_empty;
     }
 
-    # 禁止访问敏感文件
+    # 禁止访问敏感文件 / 目录
     location ~ /\.(ht|git|svn) {
         deny all;
     }
-    location ~ ^/(config|app|install)/ {
+    location ~ ^/(config|app)/ {
         deny all;
     }
 }

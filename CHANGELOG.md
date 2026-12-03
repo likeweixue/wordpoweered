@@ -5,6 +5,18 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.8.1] - 2026-12-03
+
+### 修复（Fixed）
+
+**部署兼容性（Nginx / 1Panel / OpenResty）**
+- 修复首次部署访问根目录返回 403、不会自动跳转到安装向导的问题：新增项目根 `index.php` 入口，未安装时自动跳转 `/install/`，已安装时转发前台路由，不再依赖 Apache `.htaccess`
+- 修复反代 / HTTPS 终止场景下生成的资源地址仍是 `http://`，导致 CSS/JS 被浏览器当作混合内容拦截、页面样式丢失的问题：`url()` 现在会根据当前请求协议（含 `X-Forwarded-Proto`）校正配置中的站点 URL
+- 更新 `nginx.conf.example`：提供站点根目录指向项目根的 Nginx/OpenResty 配置示例，正确路由 `/`、`/install/`、`/admin/`、`/themes/`、`/uploads/`
+
+### 变更（Changed）
+- 安装向导新增第一步「软件许可协议」：展示 MIT 许可证原文供用户阅读，点击「下一步」进入环境检查与安装表单（无需勾选同意）
+
 ## [1.8.0] - 2026-12-03
 
 ### 新增（Added）
