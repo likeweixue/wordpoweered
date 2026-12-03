@@ -427,3 +427,29 @@ body.dark-mode .dropdown-menu a:hover { background: #374151; }
 .say-author { font-weight: 600; font-size: 15px; color: var(--text); }
 .say-time { color: var(--text-muted); font-size: 13px; margin-left: 4px; }
 .say-feed-content { font-size: 15px; line-height: 1.9; color: var(--text); }
+
+/* ===== 无背景图轮播（仅文字） ===== */
+.slide.slide-plain { background: #fff; background-image: none !important; }
+.slide.slide-plain .slide-overlay { background: transparent; }
+
+/* ===== 文章内时间线 ===== */
+.wp-tl { position: relative; margin: 20px 0; padding-left: 22px; }
+.wp-tl::before { content: ''; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: #e5e7eb; }
+.wp-tl-item { position: relative; margin-bottom: 18px; }
+.wp-tl-item:last-child { margin-bottom: 0; }
+.wp-tl-dot { position: absolute; left: -22px; top: 4px; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #3b82f6; }
+.wp-tl-date { font-size: 12px; color: #888; font-weight: 600; }
+.wp-tl-title { font-size: 15px; font-weight: 600; margin: 2px 0; color: var(--text); }
+.wp-tl-content { font-size: 13px; color: var(--text-muted); line-height: 1.7; }
+.wp-tl-horizontal-left, .wp-tl-horizontal-right { display: flex; gap: 16px; padding-left: 0; overflow-x: auto; padding-bottom: 8px; }
+.wp-tl-horizontal-left::before, .wp-tl-horizontal-right::before { display: none; }
+.wp-tl-horizontal-left .wp-tl-item, .wp-tl-horizontal-right .wp-tl-item { flex: 0 0 220px; position: relative; padding-top: 22px; margin-bottom: 0; }
+.wp-tl-horizontal-left .wp-tl-item::before, .wp-tl-horizontal-right .wp-tl-item::before { content: ''; position: absolute; top: 6px; left: 0; right: 0; height: 2px; background: #e5e7eb; }
+.wp-tl-horizontal-left .wp-tl-dot, .wp-tl-horizontal-right .wp-tl-dot { left: 0; top: 0; }
+.wp-tl-vertical-up { display: flex; flex-direction: column-reverse; }
+.wp-tl-horizontal-right { flex-direction: row-reverse; }
+
+/* 底栏菜单 */
+.footer-menu { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin: 6px 0 12px; }
+.footer-menu a { color: var(--text-muted); font-size: 13px; text-decoration: none; }
+.footer-menu a:hover { color: var(--text); }

@@ -47,6 +47,23 @@ try {
     $sessions = [];
 }
 
+// 通知列表
+$notifications = [];
+$unreadCount = 0;
+try {
+    $notifications = Database::fetchAll(
+        'SELECT * FROM user_notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 100',
+        [(int)$user['id']]
+    );
+    $unreadRow = Database::fetch(
+        'SELECT COUNT(*) AS c FROM user_notifications WHERE user_id = ? AND is_read = 0',
+        [(int)$user['id']]
+    );
+    $unreadCount = (int)($unreadRow['c'] ?? 0);
+} catch (\Throwable $e) {
+    $notifications = [];
+}
+
 // 从 UA 解析设备名称
 function wp_device_label(string $ua): string
 {
@@ -122,6 +139,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 flash('error', '未找到该登录设备。');
             }
+        } elseif ($action === 'mark_all_read') {
+            Database::execute('UPDATE user_notifications SET is_read = 1 WHERE user_id = ?', [(int)$user['id']]);
+            flash('success', '已全部标记为已读。');
         }
     }
     redirect('admin/index.php?page=profile');
@@ -148,21 +168,112 @@ ob_start();
 </div>
 
 <div class="card">
-    <div class="theme-tabs">
-        <span class="theme-tab active">个人信息</span>
-        <button type="button" class="theme-tab" onclick="wp_open_modal('notify-modal')">通知设置</button>
-        <button type="button" class="theme-tab" onclick="wp_open_modal('devices-modal')">登录设备</button>
+    <div class="theme-tabs profile-tabs">
+        <button type="button" class="theme-tab active" data-panel="panel-info" onclick="wp_switch_profile_tab(this)">个人信息</button>
+        <button type="button" class="theme-tab" data-panel="panel-notify" onclick="wp_switch_profile_tab(this)">通知设置</button>
+        <button type="button" class="theme-tab" data-panel="panel-devices" onclick="wp_switch_profile_tab(this)">登录设备</button>
+        <button type="button" class="theme-tab" data-panel="panel-feed" onclick="wp_switch_profile_tab(this)">通知<?php if ($unreadCount > 0): ?><span class="tab-badge"><?php echo $unreadCount; ?></span><?php endif; ?></button>
     </div>
-    <table class="data-table">
-        <tbody>
-            <tr><td style="width:120px; font-weight:600;">显示名称</td><td><?php echo e($user['nickname'] ?: '—'); ?></td></tr>
-            <tr><td style="font-weight:600;">用户名</td><td><?php echo e($user['username']); ?></td></tr>
-            <tr><td style="font-weight:600;">电子邮箱</td><td><?php echo e($user['email'] ?: '无'); ?></td></tr>
-            <tr><td style="font-weight:600;">角色</td><td><span class="badge badge-green"><?php echo e($user['role']); ?></span></td></tr>
-            <tr><td style="font-weight:600;">简介</td><td><?php echo e($user['bio'] ?: '无'); ?></td></tr>
-            <tr><td style="font-weight:600;">注册时间</td><td><?php echo e($user['created_at']); ?></td></tr>
-        </tbody>
-    </table>
+
+    <!-- 个人信息 -->
+    <div class="profile-panel" id="panel-info">
+        <table class="data-table">
+            <tbody>
+                <tr><td style="width:120px; font-weight:600;">显示名称</td><td><?php echo e($user['nickname'] ?: '—'); ?></td></tr>
+                <tr><td style="font-weight:600;">用户名</td><td><?php echo e($user['username']); ?></td></tr>
+                <tr><td style="font-weight:600;">电子邮箱</td><td><?php echo e($user['email'] ?: '无'); ?></td></tr>
+                <tr><td style="font-weight:600;">角色</td><td><span class="badge badge-green"><?php echo e($user['role']); ?></span></td></tr>
+                <tr><td style="font-weight:600;">简介</td><td><?php echo e($user['bio'] ?: '无'); ?></td></tr>
+                <tr><td style="font-weight:600;">注册时间</td><td><?php echo e($user['created_at']); ?></td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 通知设置 -->
+    <div class="profile-panel" id="panel-notify" style="display:none;">
+        <form method="post" action="">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="action" value="save_notify">
+            <p class="hint" style="margin-bottom:12px;">选择你希望收到通知的场景，关闭后系统不再提醒。</p>
+            <div class="notify-list">
+                <?php foreach ($notifyOptions as $key => $label): ?>
+                    <label class="notify-row">
+                        <span class="notify-label"><?php echo e($label); ?></span>
+                        <span class="switch">
+                            <input type="checkbox" name="notify[<?php echo e($key); ?>]" value="1" <?php echo $notifySettings[$key] === '1' ? 'checked' : ''; ?>>
+                            <span class="switch-track"></span>
+                        </span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            <div style="margin-top:16px;">
+                <button type="submit" class="btn btn-primary">保存通知设置</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- 登录设备 -->
+    <div class="profile-panel" id="panel-devices" style="display:none;">
+        <?php if ($sessions): ?>
+            <div class="device-list">
+                <?php foreach ($sessions as $s): ?>
+                    <?php $isCurrent = $s['session_id'] === session_id(); ?>
+                    <div class="device-row">
+                        <div class="device-info">
+                            <div class="device-name">
+                                <?php echo e(wp_device_label((string)$s['user_agent'])); ?>
+                                <?php if ($isCurrent): ?><span class="badge badge-green">当前设备</span><?php endif; ?>
+                            </div>
+                            <div class="device-meta">
+                                IP <?php echo e($s['ip'] ?: '未知'); ?> · 最近活跃 <?php echo e($s['last_seen_at']); ?>
+                                <?php if (!empty($s['created_at'])): ?>· 登录于 <?php echo e($s['created_at']); ?><?php endif; ?>
+                            </div>
+                        </div>
+                        <?php if (!$isCurrent): ?>
+                            <form method="post" action="" onsubmit="return wp_confirm('撤销后该设备需要重新登录，确定？')">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="action" value="revoke_session">
+                                <input type="hidden" name="session_id" value="<?php echo (int)$s['id']; ?>">
+                                <button type="submit" class="btn btn-sm btn-secondary">撤销登录</button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <div class="empty"><p>暂无登录设备记录。</p></div>
+        <?php endif; ?>
+    </div>
+
+    <!-- 通知列表 -->
+    <div class="profile-panel" id="panel-feed" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <span class="hint">最近的网站通知（如异地登录提醒）</span>
+            <?php if ($unreadCount > 0): ?>
+            <form method="post" action="" style="margin:0;">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="action" value="mark_all_read">
+                <button type="submit" class="btn btn-sm btn-secondary">全部标记已读</button>
+            </form>
+            <?php endif; ?>
+        </div>
+        <?php if ($notifications): ?>
+            <div class="notify-feed">
+                <?php foreach ($notifications as $n): ?>
+                    <div class="notify-feed-item <?php echo empty($n['is_read']) ? 'unread' : ''; ?>">
+                        <div class="notify-feed-title">
+                            <?php if (empty($n['is_read'])): ?><span class="status-dot dot-blue"></span><?php endif; ?>
+                            <?php echo e($n['title']); ?>
+                            <span class="notify-feed-time"><?php echo e($n['created_at']); ?></span>
+                        </div>
+                        <?php if (!empty($n['content'])): ?><div class="notify-feed-content"><?php echo e($n['content']); ?></div><?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <div class="empty"><p>暂无通知。</p></div>
+        <?php endif; ?>
+    </div>
 </div>
 
 <!-- 编辑资料弹窗 -->
@@ -202,82 +313,6 @@ ob_start();
                 <button type="submit" class="btn btn-primary">保存</button>
             </div>
         </form>
-    </div>
-</div>
-
-<!-- 通知设置弹窗 -->
-<div class="modal-overlay" id="notify-modal" style="display:none;">
-    <div class="modal" style="width:480px;">
-        <div class="modal-header">
-            <span class="card-title">通知设置</span>
-            <button type="button" class="modal-close" onclick="wp_close_modal('notify-modal')">×</button>
-        </div>
-        <form method="post" action="">
-            <div class="modal-body">
-                <?php echo csrf_field(); ?>
-                <input type="hidden" name="action" value="save_notify">
-                <p class="hint" style="margin-bottom:12px;">选择你希望收到通知的场景，关闭后系统不再提醒。</p>
-                <div class="notify-list">
-                    <?php foreach ($notifyOptions as $key => $label): ?>
-                        <label class="notify-row">
-                            <span class="notify-label"><?php echo e($label); ?></span>
-                            <span class="switch">
-                                <input type="checkbox" name="notify[<?php echo e($key); ?>]" value="1" <?php echo $notifySettings[$key] === '1' ? 'checked' : ''; ?>>
-                                <span class="switch-track"></span>
-                            </span>
-                        </label>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="wp_close_modal('notify-modal')">取消</button>
-                <button type="submit" class="btn btn-primary">保存</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- 登录设备弹窗 -->
-<div class="modal-overlay" id="devices-modal" style="display:none;">
-    <div class="modal" style="width:560px;">
-        <div class="modal-header">
-            <span class="card-title">登录设备</span>
-            <button type="button" class="modal-close" onclick="wp_close_modal('devices-modal')">×</button>
-        </div>
-        <div class="modal-body">
-            <?php if ($sessions): ?>
-                <div class="device-list">
-                    <?php foreach ($sessions as $s): ?>
-                        <?php $isCurrent = $s['session_id'] === session_id(); ?>
-                        <div class="device-row">
-                            <div class="device-info">
-                                <div class="device-name">
-                                    <?php echo e(wp_device_label((string)$s['user_agent'])); ?>
-                                    <?php if ($isCurrent): ?><span class="badge badge-green">当前设备</span><?php endif; ?>
-                                </div>
-                                <div class="device-meta">
-                                    IP <?php echo e($s['ip'] ?: '未知'); ?> · 最近活跃 <?php echo e($s['last_seen_at']); ?>
-                                    <?php if (!empty($s['created_at'])): ?>· 登录于 <?php echo e($s['created_at']); ?><?php endif; ?>
-                                </div>
-                            </div>
-                            <?php if (!$isCurrent): ?>
-                                <form method="post" action="" onsubmit="return wp_confirm('撤销后该设备需要重新登录，确定？')">
-                                    <?php echo csrf_field(); ?>
-                                    <input type="hidden" name="action" value="revoke_session">
-                                    <input type="hidden" name="session_id" value="<?php echo (int)$s['id']; ?>">
-                                    <button type="submit" class="btn btn-sm btn-secondary">撤销登录</button>
-                                </form>
-                            <?php endif; ?>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            <?php else: ?>
-                <div class="empty"><p>暂无登录设备记录。</p></div>
-            <?php endif; ?>
-        </div>
-        <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" onclick="wp_close_modal('devices-modal')">关闭</button>
-        </div>
     </div>
 </div>
 <?php

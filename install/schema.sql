@@ -35,6 +35,19 @@ CREATE TABLE IF NOT EXISTS `user_sessions` (
   KEY `idx_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 用户通知表
+CREATE TABLE IF NOT EXISTS `user_notifications` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` INT UNSIGNED NOT NULL,
+  `type` VARCHAR(40) NOT NULL DEFAULT 'info',
+  `title` VARCHAR(200) NOT NULL DEFAULT '',
+  `content` TEXT NULL,
+  `is_read` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_user_read` (`user_id`, `is_read`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 分类表
 CREATE TABLE IF NOT EXISTS `categories` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -68,6 +81,11 @@ CREATE TABLE IF NOT EXISTS `posts` (
   `author_id` INT UNSIGNED NOT NULL,
   `cover` VARCHAR(255) NOT NULL DEFAULT '',
   `views` INT UNSIGNED NOT NULL DEFAULT 0,
+  `draft_title` VARCHAR(255) NULL,
+  `draft_content` LONGTEXT NULL,
+  `draft_excerpt` TEXT NULL,
+  `draft_content_type` VARCHAR(20) NULL,
+  `published_at` DATETIME NULL,
   `created_at` DATETIME NOT NULL,
   `updated_at` DATETIME NOT NULL,
   PRIMARY KEY (`id`),

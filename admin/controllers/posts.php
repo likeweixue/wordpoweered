@@ -153,6 +153,16 @@ ob_start();
                     <tr>
                         <td><input type="checkbox" name="ids[]" value="<?php echo $p['id']; ?>" class="row-checkbox"></td>
                         <td>
+                            <?php
+                            if ($p['status'] !== 'published') {
+                                $dotClass = 'dot-red'; $dotTitle = '草稿（未发布 / 隐藏）';
+                            } elseif (!empty($p['draft_content'])) {
+                                $dotClass = 'dot-blue'; $dotTitle = '有未发布的更新';
+                            } else {
+                                $dotClass = 'dot-green'; $dotTitle = '已发布';
+                            }
+                            ?>
+                            <span class="status-dot <?php echo $dotClass; ?>" title="<?php echo e($dotTitle); ?>"></span>
                             <a href="<?php echo url('admin/index.php?page=post_edit&id=' . $p['id'] . $selfSuffix); ?>"><?php echo e($p['title']); ?></a>
                             <?php if ($p['cover']): ?><span style="color:#f6821f; font-size:12px;">🖼</span><?php endif; ?>
                             <?php if ($p['status'] === 'published'): ?>

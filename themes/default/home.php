@@ -12,10 +12,13 @@ $isFullUrl = function ($u) { return (bool)preg_match('#^https?://#i', $u); };
 <div class="carousel" id="carousel" style="height:<?php echo (int)$carouselHeight; ?>px;">
     <?php foreach ($slides as $i => $slide): ?>
         <?php
-        $coverUrl = $isFullUrl($slide['cover']) ? $slide['cover'] : url($slide['cover']);
+        $hasCover = !empty($slide['cover']);
+        $coverUrl = $hasCover ? ($isFullUrl($slide['cover']) ? $slide['cover'] : url($slide['cover'])) : '';
         $isCustom = !empty($slide['is_custom']);
+        $isPlain = !empty($slide['is_plain']);
+        $slideStyle = $hasCover ? "background-image:url('" . e($coverUrl) . "'); background-size:" . e($carouselFit ?? 'cover') . ";" : '';
         ?>
-        <div class="slide <?php echo $i === 0 ? 'active' : ''; ?>" style="background-image:url('<?php echo e($coverUrl); ?>'); background-size:<?php echo e($carouselFit ?? 'cover'); ?>;"> 
+        <div class="slide <?php echo $i === 0 ? 'active ' : ''; ?><?php echo $isPlain ? 'slide-plain' : ''; ?>" style="<?php echo $slideStyle; ?>"> 
             <div class="slide-overlay">
                 <div class="container">
                     <div class="slide-content" style="text-align:<?php echo e($carouselTextAlign); ?>;">

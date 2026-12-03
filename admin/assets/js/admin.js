@@ -7,6 +7,17 @@ function wp_exec(cmd, value) {
     document.execCommand(cmd, false, value || null);
 }
 
+// 个人中心标签页切换（个人信息 / 通知设置 / 登录设备 / 通知）
+function wp_switch_profile_tab(tabEl) {
+    var tabs = document.querySelectorAll('.profile-tabs .theme-tab');
+    tabs.forEach(function (t) { t.classList.toggle('active', t === tabEl); });
+    var panels = document.querySelectorAll('.profile-panel');
+    var target = tabEl.getAttribute('data-panel');
+    panels.forEach(function (p) {
+        p.style.display = (p.id === target) ? '' : 'none';
+    });
+}
+
 // 当前语法模式（rich / markdown / bbcode / yitext）
 var wp_current_mode = 'rich';
 
@@ -677,8 +688,139 @@ function wp_scroll_to_heading(el) {
 }
 
 // 监听正文变化，实时刷新大纲与预览
+// ===== 自定义下拉选择框（美化所有 select） =====
+function wp_init_custom_selects(scope) {
+    scope = scope || document;
+    var selects = scope.querySelectorAll('select');
+    selects.forEach(function (sel) {
+        if (sel.closest('.wp-select')) return; // 已增强
+        // 跳过时间线编辑面板里的 select（保持原生，避免层级冲突）—— 不跳，统一增强
+        wp_build_custom_select(sel);
+    });
+}
+
+function wp_build_custom_select(sel) {
+    var wrap = document.createElement('div');
+    wrap.className = 'wp-select';
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+
+    var display = document.createElement('div');
+    display.className = 'wp-select-display';
+    var text = document.createElement('span');
+    text.className = 'wp-select-text';
+    var caret = document.createElement('span');
+    caret.className = 'wp-select-caret';
+    caret.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>';
+    display.appendChild(text);
+    display.appendChild(caret);
+    wrap.appendChild(display);
+
+    var dropdown = document.createElement('div');
+    dropdown.className = 'wp-select-dropdown';
+    wrap.appendChild(dropdown);
+
+    var options = Array.prototype.slice.call(sel.options);
+    var withSearch = options.length > 6;
+    var searchInput = null;
+    if (withSearch) {
+        var searchWrap = document.createElement('div');
+        searchWrap.className = 'wp-select-search';
+        searchInput = document.createElement('input');
+        searchInput.type = 'text';
+        searchInput.placeholder = '输入关键词搜索';
+        searchWrap.appendChild(searchInput);
+        dropdown.appendChild(searchWrap);
+    }
+    var list = document.createElement('div');
+    list.className = 'wp-select-list';
+    dropdown.appendChild(list);
+
+    function renderList(filter) {
+        list.innerHTML = '';
+        var f = (filter || '').trim().toLowerCase();
+        var shown = 0;
+        options.forEach(function (opt) {
+            if (opt.value === '' && opt.textContent.trim() === '') return; // 跳过空选项占位？保留以便显示
+            if (f && opt.textContent.toLowerCase().indexOf(f) === -1) return;
+            shown++;
+            var item = document.createElement('div');
+            item.className = 'wp-select-option' + (opt.selected ? ' selected' : '');
+            item.setAttribute('data-value', opt.value);
+            var label = document.createElement('span');
+            label.textContent = opt.textContent;
+            item.appendChild(label);
+            if (opt.selected) {
+                var check = document.createElement('span');
+                check.className = 'wp-check';
+                check.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M9 16.2l-3.5-3.5L4 14.2l5 5 11-11-1.4-1.4z"/></svg>';
+                item.appendChild(check);
+            }
+            item.addEventListener('click', function () {
+                sel.value = opt.value;
+                sel.dispatchEvent(new Event('change', { bubbles: true }));
+                syncText();
+                closeDropdown();
+            });
+            list.appendChild(item);
+        });
+        if (shown === 0) {
+            var empty = document.createElement('div');
+            empty.className = 'wp-select-empty';
+            empty.textContent = '无匹配项';
+            list.appendChild(empty);
+        }
+    }
+
+    function syncText() {
+        var opt = sel.options[sel.selectedIndex];
+        text.textContent = opt ? opt.textContent : '';
+        // 高亮更新
+        list.querySelectorAll('.wp-select-option').forEach(function (it) {
+            var selected = it.getAttribute('data-value') === String(sel.value);
+            it.classList.toggle('selected', selected);
+            var existing = it.querySelector('.wp-check');
+            if (selected && !existing) {
+                var check = document.createElement('span');
+                check.className = 'wp-check';
+                check.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M9 16.2l-3.5-3.5L4 14.2l5 5 11-11-1.4-1.4z"/></svg>';
+                it.appendChild(check);
+            } else if (!selected && existing) {
+                existing.remove();
+            }
+        });
+    }
+
+    function openDropdown() {
+        closeAllSelects();
+        wrap.classList.add('open');
+        renderList(searchInput ? searchInput.value : '');
+        if (searchInput) { setTimeout(function () { searchInput.focus(); }, 0); }
+    }
+    function closeDropdown() { wrap.classList.remove('open'); }
+
+    display.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (wrap.classList.contains('open')) closeDropdown(); else openDropdown();
+    });
+    if (searchInput) {
+        searchInput.addEventListener('click', function (e) { e.stopPropagation(); });
+        searchInput.addEventListener('input', function () { renderList(searchInput.value); });
+    }
+    dropdown.addEventListener('click', function (e) { e.stopPropagation(); });
+
+    sel.addEventListener('change', syncText);
+    syncText();
+}
+
+function closeAllSelects() {
+    document.querySelectorAll('.wp-select.open').forEach(function (s) { s.classList.remove('open'); });
+}
+document.addEventListener('click', closeAllSelects);
+
 document.addEventListener('DOMContentLoaded', function () {
     wp_bind_tag_create();
+    wp_init_custom_selects();
     var rich = document.getElementById('rich-editor');
     if (rich) {
         rich.addEventListener('input', function () {
@@ -901,6 +1043,77 @@ function wp_toggle_insert_panel() {
     }
 }
 
+// ===== 时间线插入模块 =====
+function wp_timeline_panel_html() {
+    return '' +
+        '<div class="form-group"><label>排列方向</label>' +
+        '<select id="tl-direction">' +
+        '<option value="vertical-down">从上往下（默认）</option>' +
+        '<option value="vertical-up">从下往上</option>' +
+        '<option value="horizontal-left">从左到右</option>' +
+        '<option value="horizontal-right">从右到左</option>' +
+        '</select></div>' +
+        '<div class="form-group"><label>时间线条目</label><div id="tl-rows"></div>' +
+        '<button type="button" class="btn btn-sm btn-secondary" id="tl-add" style="margin-top:8px;">+ 添加条目</button></div>';
+}
+
+function wp_init_timeline_panel() {
+    var rows = document.getElementById('tl-rows');
+    if (!rows) return;
+    // 默认 3 条
+    for (var i = 0; i < 3; i++) {
+        rows.appendChild(wp_timeline_row_html());
+    }
+    var add = document.getElementById('tl-add');
+    if (add) add.addEventListener('click', function () { rows.appendChild(wp_timeline_row_html()); });
+}
+
+function wp_timeline_row_html() {
+    var wrap = document.createElement('div');
+    wrap.className = 'tl-row';
+    wrap.innerHTML =
+        '<input type="text" class="tl-date" placeholder="时间，如 2026-01-01">' +
+        '<input type="text" class="tl-title" placeholder="标题">' +
+        '<textarea class="tl-content" rows="2" placeholder="描述内容（可选）"></textarea>' +
+        '<button type="button" class="btn btn-sm btn-secondary tl-remove">删除</button>';
+    wrap.querySelector('.tl-remove').addEventListener('click', function () { wrap.remove(); });
+    return wrap;
+}
+
+function wp_build_timeline_html(direction, items) {
+    var dirClass = 'wp-tl wp-tl-' + direction;
+    var html = '<div class="' + dirClass + '">';
+    items.forEach(function (it) {
+        html += '<div class="wp-tl-item">';
+        html += '<div class="wp-tl-dot"></div>';
+        html += '<div class="wp-tl-body">';
+        if (it.date) html += '<div class="wp-tl-date">' + it.date + '</div>';
+        if (it.title) html += '<div class="wp-tl-title">' + it.title + '</div>';
+        if (it.content) html += '<div class="wp-tl-content">' + it.content + '</div>';
+        html += '</div></div>';
+    });
+    html += '</div><p></p>';
+    return html;
+}
+
+function wp_insert_timeline() {
+    var direction = (document.getElementById('tl-direction') || {}).value || 'vertical-down';
+    var rowEls = document.querySelectorAll('#tl-rows .tl-row');
+    var items = [];
+    rowEls.forEach(function (r) {
+        var date = (r.querySelector('.tl-date') || {}).value || '';
+        var title = (r.querySelector('.tl-title') || {}).value || '';
+        var content = (r.querySelector('.tl-content') || {}).value || '';
+        if (date || title || content) {
+            items.push({ date: date, title: title, content: content });
+        }
+    });
+    if (items.length === 0) { alert('请至少添加一条时间线条目'); return; }
+    var html = wp_build_timeline_html(direction, items);
+    wp_insert_text(html);
+    wp_close_insert();
+}
+
 // 打开插入
 function wp_open_insert(type) {
     wp_insert_type = type;
@@ -908,7 +1121,8 @@ function wp_open_insert(type) {
     if (panel) panel.style.display = 'none';
 
     // 富文本模式下，媒体类型直接嵌入占位符（不弹窗）
-    if (wp_current_mode === 'rich' && type !== 'html') {
+    var mediaTypes = ['image', 'video', 'audio', 'attachment'];
+    if (wp_current_mode === 'rich' && mediaTypes.indexOf(type) !== -1) {
         wp_insert_placeholder(type);
         return;
     }
@@ -918,10 +1132,14 @@ function wp_open_insert(type) {
     var body = document.getElementById('insert-modal-body');
     if (!modal) return;
 
-    var titles = { attachment: '插入附件', video: '插入视频', image: '插入照片', audio: '插入音频', html: '插入 HTML' };
+    var titles = { attachment: '插入附件', video: '插入视频', image: '插入照片', audio: '插入音频', html: '插入 HTML', timeline: '插入时间线' };
     if (title) title.textContent = titles[type] || '插入';
 
-    if (type === 'html') {
+    if (type === 'timeline') {
+        body.innerHTML = wp_timeline_panel_html();
+        wp_init_timeline_panel();
+        wp_init_custom_selects(body);
+    } else if (type === 'html') {
         body.innerHTML = '<div class="form-group"><label>HTML 代码</label><textarea id="insert-html-code" rows="6" placeholder="粘贴 HTML 代码..."></textarea></div>';
     } else {
         body.innerHTML =
@@ -1055,6 +1273,9 @@ function wp_confirm_insert() {
         if (code) {
             wp_insert_text(code.value);
         }
+    } else if (type === 'timeline') {
+        wp_insert_timeline();
+        return;
     } else {
         var url = document.getElementById('insert-url');
         var desc = document.getElementById('insert-desc');

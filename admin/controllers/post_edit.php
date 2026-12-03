@@ -27,6 +27,16 @@ if ($post !== null && !Auth::isAdmin() && (int)$post['author_id'] !== Auth::id()
     redirect('admin/index.php?page=posts' . $selfSuffix);
 }
 
+// 已发布文章若存在未发布的草稿更新，编辑器优先展示草稿内容
+$hasUnpublishedDraft = false;
+if ($post && $post['status'] === 'published' && !empty($post['draft_content'])) {
+    $hasUnpublishedDraft = true;
+    $post['title'] = $post['draft_title'] ?? $post['title'];
+    $post['content'] = $post['draft_content'];
+    $post['excerpt'] = $post['draft_excerpt'] ?? $post['excerpt'];
+    $post['content_type'] = $post['draft_content_type'] ?? $post['content_type'];
+}
+
 $categories = Category::all();
 $allTags = Tag::all();
 $selectedTags = $post ? array_column(Post::tags($post['id']), 'id') : [];
@@ -63,20 +73,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         $autosaveId = (int)($_POST['id'] ?? 0);
-        $data = [
-            'title' => $title,
-            'content' => $content,
-            'content_type' => $_POST['content_type'] ?? 'html',
-            'status' => 'draft',
-        ];
+        $savedId = 0;
         if ($autosaveId > 0) {
-            Post::update($autosaveId, $data);
+            $existing = Post::find($autosaveId);
+            if ($existing && $existing['status'] === 'published') {
+                // 已发布文章：自动保存写入草稿字段，不影响线上已发布状态与内容
+                Post::update($autosaveId, [
+                    'draft_title' => $title,
+                    'draft_content' => $content,
+                    'draft_content_type' => $_POST['content_type'] ?? 'html',
+                ]);
+            } else {
+                // 草稿：正常写入正文（保持草稿状态）
+                Post::update($autosaveId, [
+                    'title' => $title,
+                    'content' => $content,
+                    'content_type' => $_POST['content_type'] ?? 'html',
+                    'status' => 'draft',
+                ]);
+            }
             $savedId = $autosaveId;
         } else {
             // 新文章：生成 slug 并创建
             $maxId = (int)(\App\Core\Database::fetch('SELECT MAX(id) AS m FROM posts')['m'] ?? 0);
-            $data['slug'] = 'draft-' . ($maxId + 1) . '-' . time();
-            $data['author_id'] = Auth::id();
+            $data = [
+                'title' => $title,
+                'content' => $content,
+                'content_type' => $_POST['content_type'] ?? 'html',
+                'status' => 'draft',
+                'slug' => 'draft-' . ($maxId + 1) . '-' . time(),
+                'author_id' => Auth::id(),
+            ];
             $savedId = Post::create($data);
         }
         echo json_encode(['ok' => true, 'id' => $savedId, 'time' => date('H:i:s')]);
@@ -154,27 +181,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    $data = [
+    $baseData = [
         'title' => $title,
         'slug' => $slug,
         'content' => $content,
         'content_type' => $contentType,
         'excerpt' => $excerpt,
-        'status' => $status,
         'category_id' => $categoryId > 0 ? $categoryId : null,
         'comment_status' => $commentStatus,
         'cover' => $cover,
     ];
 
+    $now = date('Y-m-d H:i:s');
     if ($post) {
-        Post::update($post['id'], $data);
-        Post::syncTags($post['id'], $tagIds);
-        flash('success', '文章已更新。');
+        if ($status === 'published') {
+            // 发布：把编辑内容（可能来自草稿字段）合并到线上，清空草稿，记录发布时间
+            $data = $baseData;
+            $data['status'] = 'published';
+            $data['published_at'] = $now;
+            $data['draft_title'] = null;
+            $data['draft_content'] = null;
+            $data['draft_excerpt'] = null;
+            $data['draft_content_type'] = null;
+            Post::update($post['id'], $data);
+            Post::syncTags($post['id'], $tagIds);
+            flash('success', '文章已发布。');
+        } elseif ($post['status'] === 'published') {
+            // 已发布文章点「保存草稿」：编辑内容存入草稿字段，线上已发布版本不受影响
+            Post::update($post['id'], [
+                'draft_title' => $title,
+                'draft_content' => $content,
+                'draft_content_type' => $contentType,
+                'draft_excerpt' => $excerpt,
+                'category_id' => $categoryId > 0 ? $categoryId : null,
+                'cover' => $cover,
+            ]);
+            Post::syncTags($post['id'], $tagIds);
+            flash('success', '已保存为未发布的更新，线上版本不变。');
+        } else {
+            // 普通草稿保存
+            $data = $baseData;
+            $data['status'] = 'draft';
+            Post::update($post['id'], $data);
+            Post::syncTags($post['id'], $tagIds);
+            flash('success', '草稿已保存。');
+        }
     } else {
+        $data = $baseData;
+        $data['status'] = $status === 'published' ? 'published' : 'draft';
+        if ($data['status'] === 'published') {
+            $data['published_at'] = $now;
+        }
         $data['author_id'] = Auth::id();
         $newId = Post::create($data);
         Post::syncTags($newId, $tagIds);
-        flash('success', '文章已保存。');
+        flash('success', $data['status'] === 'published' ? '文章已发布。' : '文章已保存。');
         redirect('admin/index.php?page=post_edit&id=' . $newId . $selfSuffix);
     }
     redirect('admin/index.php?page=post_edit&id=' . ($post['id'] ?? $newId) . $selfSuffix);
@@ -201,6 +262,14 @@ $isNew = $post === null;
                 <input type="hidden" name="tag_ids[]" value="<?php echo $tid; ?>">
             <?php endforeach; ?>
         </div>
+
+        <?php if ($hasUnpublishedDraft): ?>
+        <div class="draft-banner">
+            <span class="draft-banner-dot"></span>
+            <span>这篇文章有<strong>未发布的更新</strong>，当前显示的是最新编辑内容，线上仍为已发布版本。</span>
+            <button type="button" class="btn btn-sm btn-primary" onclick="wp_open_publish()">发布更新</button>
+        </div>
+        <?php endif; ?>
 
         <!-- 正文编辑器（标题 + 工具栏 + 正文，紧贴） -->
         <div class="editor-body-wrap">
@@ -263,6 +332,9 @@ $isNew = $post === null;
                 </button>
                 <button type="button" class="insert-item" onclick="wp_open_insert('html')">
                     <span class="insert-icon"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M9.4 6L3 12l6.4 6 1.4-1.4L5.8 12l5-5L9.4 6zm5.2 0l-1.4 1.4 5 5-5 5L14.6 18 21 12l-6.4-6z"/></svg></span><span>HTML</span>
+                </button>
+                <button type="button" class="insert-item" onclick="wp_open_insert('timeline')">
+                    <span class="insert-icon"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a2 2 0 0 1 2 2v3.2l5.5 3.2V17a2 2 0 0 1-2 2h-3v-2h3v-5.8L12 9 6.5 12.2V18h3v2h-3a2 2 0 0 1-2-2v-6.6l5.5-3.2V4a2 2 0 0 1 2-2z"/></svg></span><span>时间线</span>
                 </button>
             </div>
 

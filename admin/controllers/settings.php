@@ -6,6 +6,7 @@
 declare(strict_types=1);
 
 use App\Models\Setting;
+use App\Models\Page;
 use App\Core\Csrf;
 use App\Core\Upload;
 
@@ -80,6 +81,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'default_role' => $_POST['default_role'] ?? 'subscriber',
                 'registration_audit' => isset($_POST['registration_audit']) ? '1' : '0',
                 'allow_user_post' => isset($_POST['allow_user_post']) ? '1' : '0',
+                'reserved_usernames' => trim($_POST['reserved_usernames'] ?? ''),
+                'register_agreement_page' => trim($_POST['register_agreement_page'] ?? ''),
             ]);
         } elseif ($tab === 'uploads') {
             Setting::save([
@@ -139,7 +142,7 @@ $tabs = [
 
 ob_start();
 ?>
-<div class="card">
+<div class="card" id="settings-page">
     <div class="theme-tabs">
         <?php foreach ($tabs as $key => $label): ?>
             <a href="<?php echo url('admin/index.php?page=settings&tab=' . $key); ?>" class="theme-tab <?php echo $tab === $key ? 'active' : ''; ?>"><?php echo e($label); ?></a>
@@ -258,6 +261,22 @@ ob_start();
                 <option value="editor" <?php echo $role === 'editor' ? 'selected' : ''; ?>>编辑（管理全部内容）</option>
             </select>
             <div class="hint" style="margin-top:4px;">用户组权限顺序：管理员 &gt; 编辑 &gt; 作者 &gt; 订阅者。</div>
+        </div>
+        <div class="form-group">
+            <label>用户名预留</label>
+            <textarea name="reserved_usernames" rows="4" placeholder="每行一个，例如：&#10;admin&#10;user&#10;root"><?php echo e(setting('reserved_usernames', "admin\nuser\nroot")); ?></textarea>
+            <div class="hint" style="margin-top:4px;">注册时这些用户名将被禁止使用（不区分大小写）。</div>
+        </div>
+        <div class="form-group">
+            <label>注册协议页面</label>
+            <?php $agreementPages = Page::all('published'); $agreementId = setting('register_agreement_page', ''); ?>
+            <select name="register_agreement_page">
+                <option value="">不设置（注册时不显示协议）</option>
+                <?php foreach ($agreementPages as $pg): ?>
+                    <option value="<?php echo $pg['id']; ?>" <?php echo (string)$agreementId === (string)$pg['id'] ? 'selected' : ''; ?>><?php echo e($pg['title']); ?></option>
+                <?php endforeach; ?>
+            </select>
+            <div class="hint" style="margin-top:4px;">选择一个已发布的独立页面（如「协议」），用户注册时将在表单中展示该页面内容。</div>
         </div>
         <button type="submit" class="btn btn-primary">保存用户设置</button>
     </form>

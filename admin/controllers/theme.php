@@ -6,6 +6,7 @@
 declare(strict_types=1);
 
 use App\Models\Setting;
+use App\Models\Menu;
 use App\Core\Csrf;
 
 $pageTitle = '主题';
@@ -81,6 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'theme_' . $slug . '_footer_show' => isset($_POST['ui_footer_show']) ? '1' : '0',
                 'theme_' . $slug . '_footer_desc' => trim($_POST['ui_footer_desc'] ?? ''),
                 'theme_' . $slug . '_footer_copyright' => trim($_POST['ui_footer_copyright'] ?? ''),
+                'theme_' . $slug . '_footer_menu' => trim($_POST['footer_menu'] ?? ''),
             ]);
             flash('success', '主题设置已保存。');
             redirect('admin/index.php?page=theme&theme=' . urlencode($slug) . '&tab=ui');
@@ -366,6 +368,17 @@ if ($currentTheme):
         <div class="form-group">
             <label>版权文字（支持 HTML）</label>
             <textarea name="ui_footer_copyright" rows="3" placeholder="© 2026 站点名 · 由 Wordpowered 强力驱动"><?php echo e(setting('theme_' . $currentTheme['slug'] . '_footer_copyright', '')); ?></textarea>
+        </div>
+        <div class="form-group">
+            <label>底栏菜单</label>
+            <?php $allMenus = Menu::all(); $footerMenuId = setting('theme_' . $currentTheme['slug'] . '_footer_menu', ''); ?>
+            <select name="footer_menu">
+                <option value="">不显示菜单</option>
+                <?php foreach ($allMenus as $m): ?>
+                    <option value="<?php echo (int)$m['id']; ?>" <?php echo (string)$footerMenuId === (string)$m['id'] ? 'selected' : ''; ?>><?php echo e($m['name']); ?></option>
+                <?php endforeach; ?>
+            </select>
+            <div class="hint" style="margin-top:4px;">选择一个已创建的菜单，将显示在底栏中。</div>
         </div>
 
         <button type="submit" class="btn btn-primary">保存设置</button>

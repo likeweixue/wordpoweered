@@ -9,6 +9,20 @@ $themeSlug = setting('theme', 'default');
 $footerShow = setting('theme_' . $themeSlug . '_footer_show', '1') === '1';
 $footerDesc = setting('theme_' . $themeSlug . '_footer_desc', '');
 $footerCopyright = setting('theme_' . $themeSlug . '_footer_copyright', '');
+$footerMenuId = (int)setting('theme_' . $themeSlug . '_footer_menu', '0');
+$footerMenuItems = [];
+if ($footerMenuId > 0) {
+    try {
+        $all = \App\Models\Menu::items($footerMenuId);
+        foreach ($all as $it) {
+            if ((int)($it['parent_id'] ?? 0) === 0) {
+                $footerMenuItems[] = $it;
+            }
+        }
+    } catch (\Throwable $e) {
+        $footerMenuItems = [];
+    }
+}
 
 if (!$footerShow) {
     // 不显示底栏，但仍需输出脚本和闭合标签
@@ -28,6 +42,13 @@ if (!$footerShow) {
                 <span><?php echo e($currentSiteName); ?></span>
             </div>
             <p class="footer-desc"><?php echo e($footerDesc ?: setting('site_description', '')); ?></p>
+            <?php if ($footerMenuItems): ?>
+            <nav class="footer-menu">
+                <?php foreach ($footerMenuItems as $mi): ?>
+                    <a href="<?php echo e($mi['url']); ?>" target="<?php echo e($mi['target'] ?? '_self'); ?>"><?php echo e($mi['title']); ?></a>
+                <?php endforeach; ?>
+            </nav>
+            <?php endif; ?>
             <p class="copyright">
                 <?php if ($footerCopyright !== ''): ?>
                     <?php echo $footerCopyright; ?>

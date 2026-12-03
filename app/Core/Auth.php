@@ -65,10 +65,28 @@ class Auth
             if ($sid === '' || $userId <= 0) {
                 return;
             }
+            $ip = self::clientIp();
+            // 若与上一次登录的 IP 不同，生成一条异地登录通知
+            $prev = Database::fetch(
+                'SELECT ip, user_agent FROM user_sessions WHERE user_id = ? AND session_id <> ? ORDER BY last_seen_at DESC LIMIT 1',
+                [$userId, $sid]
+            );
+            if ($prev && !empty($prev['ip']) && $prev['ip'] !== $ip && $ip !== '') {
+                $ua = mb_substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255);
+                Database::insert(
+                    'INSERT INTO user_notifications (user_id, type, title, content, is_read, created_at) VALUES (?, ?, ?, ?, 0, NOW())',
+                    [
+                        $userId,
+                        'security',
+                        '检测到新的登录',
+                        '新 IP：' . $ip . ' · 上次登录 IP：' . $prev['ip'] . ' · 设备：' . $ua,
+                    ]
+                );
+            }
             Database::execute('DELETE FROM user_sessions WHERE session_id = ?', [$sid]);
             Database::insert(
                 'INSERT INTO user_sessions (user_id, session_id, ip, user_agent, created_at, last_seen_at, revoked) VALUES (?, ?, ?, ?, NOW(), NOW(), 0)',
-                [$userId, $sid, self::clientIp(), mb_substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255)]
+                [$userId, $sid, $ip, mb_substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255)]
             );
         } catch (\Throwable $e) {
             // 未执行数据表迁移时忽略，不影响登录

@@ -118,6 +118,20 @@ if ($path === '/' || $path === '/index.php') {
         }
     }
 
+    // 没有背景图，但设置了轮播标题/副标题时，生成一张无背景的「假轮播」，让文字正常显示
+    if (empty($slides) && ($carouselTitle !== '' || $carouselSubtitle !== '')) {
+        $slides = [[
+            'cover' => '',
+            'title' => $carouselTitle,
+            'subtitle' => $carouselSubtitle,
+            'slug' => '',
+            'category_name' => '',
+            'content' => '',
+            'is_custom' => true,
+            'is_plain' => true,
+        ]];
+    }
+
     render_template('header', ['pageTitle' => $siteName]);
     render_template('home', compact('posts', 'slides', 'pageNum', 'totalPages', 'carouselHeight', 'carouselFit', 'carouselTextAlign', 'carouselTextColor', 'carouselTitleSize', 'carouselSubtitleSize'));
     render_template('footer');
