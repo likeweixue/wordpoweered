@@ -21,10 +21,14 @@ class Upload
             return ['success' => false, 'error' => self::errorMessage($file['error'])];
         }
 
-        // 文件大小限制（默认 50MB）
-        $maxSize = 50 * 1024 * 1024;
+        // 文件大小限制（默认 50MB，可在附件设置中调整）
+        $maxMb = (int)setting('upload_max_size', 50);
+        if ($maxMb <= 0) {
+            $maxMb = 50;
+        }
+        $maxSize = $maxMb * 1024 * 1024;
         if ($file['size'] > $maxSize) {
-            return ['success' => false, 'error' => '文件大小超过限制（50MB）。'];
+            return ['success' => false, 'error' => '文件大小超过限制（' . $maxMb . 'MB）。'];
         }
 
         $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
@@ -51,7 +55,7 @@ class Upload
 
     private static function allowedExtensions(): array
     {
-        return [
+        $default = [
             // 图片
             'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico',
             // 文档
@@ -61,6 +65,19 @@ class Upload
             // 音视频
             'mp3', 'mp4', 'wav', 'ogg', 'webm', 'mov',
         ];
+
+        $custom = trim((string)setting('upload_extensions', ''));
+        if ($custom === '') {
+            return $default;
+        }
+        $list = array_values(array_filter(array_map(
+            fn($ext) => strtolower(trim($ext, " \t\n\r\0\x0B.")),
+            explode(',', $custom)
+        )));
+        // 始终禁止可执行脚本后缀
+        $blocked = ['php', 'php3', 'php4', 'php5', 'phtml', 'pht', 'phar', 'jsp', 'asp', 'aspx', 'exe', 'sh', 'cgi', 'pl'];
+        $list = array_values(array_diff($list, $blocked));
+        return $list ?: $default;
     }
 
     private static function errorMessage(int $code): string

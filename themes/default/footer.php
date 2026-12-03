@@ -12,6 +12,9 @@ $footerCopyright = setting('theme_' . $themeSlug . '_footer_copyright', '');
 
 if (!$footerShow) {
     // 不显示底栏，但仍需输出脚本和闭合标签
+    if ((string)setting('code_footer', '') !== '') {
+        echo setting('code_footer');
+    }
     echo '<script src="' . url('themes/default/script.js') . '"></script>';
     echo '</body></html>';
     return;
@@ -67,6 +70,9 @@ if (!$footerShow) {
     </div>
 </div>
 
-<script src="<?php echo url('themes/default/script.js'); ?>?v=<?php echo config('app.version', '1.6.0'); ?>"></script>
+<?php if ((string)setting('code_footer', '') !== ''): ?>
+<?php echo setting('code_footer'); ?>
+<?php endif; ?>
+<script src="<?php echo url('themes/default/script.js'); ?>?v=<?php echo (int)(@filemtime(__DIR__ . '/script.js') ?: time()); ?>"></script>
 </body>
 </html>

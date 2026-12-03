@@ -39,17 +39,89 @@ class Auth
             'created_at' => $user['created_at'] ?? '',
         ];
         session_regenerate_id(true);
+        self::registerSession((int)$user['id']);
     }
 
     public static function logout(): void
     {
+        self::removeSession();
         unset($_SESSION['user']);
         session_regenerate_id(true);
     }
 
     public static function check(): bool
     {
-        return isset($_SESSION['user']);
+        if (!isset($_SESSION['user'])) {
+            return false;
+        }
+        return self::touchSession();
+    }
+
+    /** 记录当前会话（登录设备） */
+    private static function registerSession(int $userId): void
+    {
+        try {
+            $sid = session_id();
+            if ($sid === '' || $userId <= 0) {
+                return;
+            }
+            Database::execute('DELETE FROM user_sessions WHERE session_id = ?', [$sid]);
+            Database::insert(
+                'INSERT INTO user_sessions (user_id, session_id, ip, user_agent, created_at, last_seen_at, revoked) VALUES (?, ?, ?, ?, NOW(), NOW(), 0)',
+                [$userId, $sid, self::clientIp(), mb_substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255)]
+            );
+        } catch (\Throwable $e) {
+            // 未执行数据表迁移时忽略，不影响登录
+        }
+    }
+
+    /** 删除当前会话记录 */
+    private static function removeSession(): void
+    {
+        try {
+            Database::execute('DELETE FROM user_sessions WHERE session_id = ?', [session_id()]);
+        } catch (\Throwable $e) {
+        }
+    }
+
+    /** 校验会话是否已被撤销，并刷新活跃时间 */
+    private static function touchSession(): bool
+    {
+        static $valid = null;
+        if ($valid !== null) {
+            return $valid;
+        }
+        $valid = true;
+        try {
+            $sid = session_id();
+            if ($sid === '') {
+                return true;
+            }
+            $row = Database::fetch('SELECT id, revoked FROM user_sessions WHERE session_id = ? LIMIT 1', [$sid]);
+            if ($row === null) {
+                // 兼容旧会话：首次访问时补写记录
+                self::registerSession((int)($_SESSION['user']['id'] ?? 0));
+                return true;
+            }
+            if ((int)$row['revoked'] === 1) {
+                unset($_SESSION['user']);
+                $valid = false;
+                return false;
+            }
+            Database::execute('UPDATE user_sessions SET last_seen_at = NOW() WHERE id = ?', [(int)$row['id']]);
+        } catch (\Throwable $e) {
+            // 表不存在时按已登录处理
+        }
+        return true;
+    }
+
+    public static function clientIp(): string
+    {
+        $ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
+        if (str_contains($ip, ',')) {
+            $ip = trim(explode(',', $ip)[0]);
+        }
+        return mb_substr($ip, 0, 45);
     }
 
     public static function user(): ?array

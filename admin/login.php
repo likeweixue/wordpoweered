@@ -20,6 +20,14 @@ if (Auth::check()) {
 }
 
 $error = '';
+// 个性化：登录背景与 Logo
+$loginBg = (string)setting('admin_login_bg', '');
+$loginLogo = (string)setting('admin_login_logo', '');
+$assetUrl = static function (string $path): string {
+    return preg_match('#^https?://#i', $path) ? $path : url($path);
+};
+$loginBgUrl = $loginBg !== '' ? $assetUrl($loginBg) : '';
+$loginLogoUrl = $loginLogo !== '' ? $assetUrl($loginLogo) : '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!\App\Core\Csrf::verify($_POST['_token'] ?? '')) {
         $error = '会话已过期，请重试。';
@@ -43,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f5f5; display: flex; align-items: center; justify-content: center; min-height: 100vh; color: #1c1c1c; }
-    .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 36px; width: 360px; box-shadow: 0 4px 12px rgba(0,0,0,.06); }
+    .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 4px; padding: 36px; width: 360px; box-shadow: 0 4px 12px rgba(0,0,0,.06); }
     .logo { text-align: center; margin-bottom: 24px; }
     .logo h1 { font-size: 22px; font-weight: 700; }
     .logo p { color: #999; font-size: 12px; margin-top: 2px; }
@@ -59,22 +67,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     .back a:hover { color: #f6821f; }
 </style>
 </head>
-<body>
+<body<?php if ($loginBgUrl !== ''): ?> style="background-image:url('<?php echo e($loginBgUrl); ?>'); background-size:cover; background-position:center;"<?php endif; ?>>
 <div class="card">
     <div class="logo">
-        <h1>Wordpowered</h1>
+        <?php if ($loginLogoUrl !== ''): ?>
+            <img src="<?php echo e($loginLogoUrl); ?>" alt="<?php echo e(setting('site_name', 'Wordpowered')); ?>" style="max-height:56px; max-width:200px; display:block; margin:0 auto 8px;">
+        <?php else: ?>
+            <h1>Wordpowered</h1>
+        <?php endif; ?>
         <p>管理后台登录</p>
     </div>
     <?php if ($error): ?><div class="error"><?php echo e($error); ?></div><?php endif; ?>
     <form method="post" action="">
         <?php echo csrf_field(); ?>
         <div class="field">
-            <label>用户名</label>
-            <input type="text" name="username" autofocus required>
+            <input type="text" name="username" placeholder="用户名" autofocus required>
         </div>
         <div class="field">
-            <label>密码</label>
-            <input type="password" name="password" required>
+            <input type="password" name="password" placeholder="密码" required>
         </div>
         <button type="submit" class="btn">登 录</button>
     </form>

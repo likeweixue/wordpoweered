@@ -61,7 +61,8 @@ $heroHeight = (int)setting('theme_' . setting('theme', 'default') . '_carousel_h
                 </div>
             </article>
 
-            <?php if ($post['comment_status'] === 'open'): ?>
+            <?php $commentOpen = $post['comment_status'] === 'open' && setting('comment_enabled', '1') === '1'; ?>
+            <?php if ($commentOpen): ?>
             <section class="comments" id="comments">
                 <h3 class="comments-title">评论（<?php echo count($comments); ?>）</h3>
 
@@ -95,6 +96,9 @@ $heroHeight = (int)setting('theme_' . setting('theme', 'default') . '_carousel_h
                     <p class="no-comment">还没有评论，来抢沙发吧。</p>
                 <?php endif; ?>
 
+                <?php if (setting('comment_login_required', '0') === '1' && !\App\Core\Auth::check()): ?>
+                    <p class="no-comment">请先登录后再发表评论。</p>
+                <?php else: ?>
                 <form method="post" action="" class="comment-form">
                     <?php echo csrf_field(); ?>
                     <div class="form-row">
@@ -104,6 +108,7 @@ $heroHeight = (int)setting('theme_' . setting('theme', 'default') . '_carousel_h
                     <textarea name="content" rows="4" placeholder="写下你的评论..." required></textarea>
                     <button type="submit" class="btn-submit">发表评论</button>
                 </form>
+                <?php endif; ?>
             </section>
             <?php endif; ?>
         </div>

@@ -18,7 +18,13 @@ $grayMode = setting('theme_' . $themeSlug . '_gray_mode', '0') === '1';
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?php echo e($pageTitle ?? $currentSiteName); ?> - <?php echo e($currentSiteName); ?></title>
 <meta name="description" content="<?php echo e(setting('site_description', '')); ?>">
-<link rel="stylesheet" href="<?php echo url('themes/default/style.css'); ?>?v=<?php echo config('app.version', '1.6.0'); ?>">
+<?php if ((string)setting('code_head_global', '') !== ''): ?>
+<?php echo setting('code_head_global'); ?>
+<?php endif; ?>
+<?php if (!empty($isContentPage) && (string)setting('code_head_content', '') !== ''): ?>
+<?php echo setting('code_head_content'); ?>
+<?php endif; ?>
+<link rel="stylesheet" href="<?php echo url('themes/default/style.css'); ?>?v=<?php echo (int)(@filemtime(__DIR__ . '/style.css') ?: time()); ?>">
 <style>
     :root {
         --header-bg: <?php echo e($colorHeader); ?>;
@@ -34,7 +40,11 @@ $grayMode = setting('theme_' . $themeSlug . '_gray_mode', '0') === '1';
 <header class="site-header">
     <div class="container header-inner">
         <a href="<?php echo url(); ?>" class="brand">
-            <span class="brand-mark">W</span>
+            <?php if ((string)setting('site_logo', '') !== ''): ?>
+                <img src="<?php echo e(setting('site_logo')); ?>" alt="<?php echo e($currentSiteName); ?>" class="brand-logo">
+            <?php else: ?>
+                <span class="brand-mark">W</span>
+            <?php endif; ?>
             <span class="brand-text"><?php echo e($currentSiteName); ?></span>
         </a>
         <nav class="main-nav" id="main-nav">

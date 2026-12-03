@@ -14,9 +14,25 @@ CREATE TABLE IF NOT EXISTS `users` (
   `role` ENUM('admin','editor','author','subscriber') NOT NULL DEFAULT 'subscriber',
   `avatar` VARCHAR(255) NOT NULL DEFAULT '',
   `bio` TEXT NULL,
+  `notify_settings` TEXT NULL,
   `created_at` DATETIME NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_username` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 登录设备（会话）表
+CREATE TABLE IF NOT EXISTS `user_sessions` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` INT UNSIGNED NOT NULL,
+  `session_id` VARCHAR(128) NOT NULL,
+  `ip` VARCHAR(45) NOT NULL DEFAULT '',
+  `user_agent` VARCHAR(255) NOT NULL DEFAULT '',
+  `revoked` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL,
+  `last_seen_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_session` (`session_id`),
+  KEY `idx_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 分类表

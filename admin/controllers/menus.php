@@ -88,55 +88,46 @@ $topbarAction = '<button type="button" class="btn btn-sm btn-primary" onclick="w
 ob_start();
 ?>
 <div class="menu-manager">
-    <!-- 左侧：菜单列表 -->
-    <div class="menu-sidebar">
-        <div class="menu-sidebar-head">
-            <span class="card-title">菜单</span>
-            <span class="menu-count"><?php echo count($menus); ?></span>
-        </div>
-        <div class="menu-list">
-            <?php if ($menus): ?>
-                <?php foreach ($menus as $m): ?>
-                    <a href="<?php echo url('admin/index.php?page=menus&menu=' . $m['id']); ?>"
-                       class="menu-list-item <?php echo $currentMenuId === (int)$m['id'] ? 'active' : ''; ?>">
-                        <span class="menu-item-name"><?php echo e($m['name']); ?></span>
-                        <span class="menu-item-meta"><?php echo e($m['location']); ?></span>
-                    </a>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <div class="empty" style="padding:20px;">暂无菜单</div>
-            <?php endif; ?>
-        </div>
-
-        <!-- 新建菜单表单（默认隐藏） -->
-        <div class="add-menu-form" id="add-menu-card" style="display:none;">
-            <form method="post" action="">
-                <?php echo csrf_field(); ?>
-                <input type="hidden" name="action" value="add_menu">
-                <div class="form-group" style="margin-bottom:8px;">
-                    <input type="text" name="name" placeholder="菜单名称，例如：页脚菜单" required>
+    <!-- 新建菜单表单（默认隐藏，顶栏按钮触发） -->
+    <div class="card" id="add-menu-card" style="display:none;">
+        <form method="post" action="">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="action" value="add_menu">
+            <div class="form-row" style="align-items:flex-end;">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>菜单名称</label>
+                    <input type="text" name="name" placeholder="例如：页脚菜单" required>
                 </div>
-                <button type="submit" class="btn btn-primary btn-sm" style="width:100%;">创建菜单</button>
-            </form>
-        </div>
+                <div class="form-group" style="margin-bottom:0; flex:0 0 auto;">
+                    <button type="submit" class="btn btn-primary">创建菜单</button>
+                </div>
+            </div>
+        </form>
     </div>
 
-    <!-- 右侧：菜单项管理 -->
-    <div class="menu-content">
-        <?php if ($currentMenuId): ?>
-            <div class="card">
-                <div class="card-header">
+    <?php if ($currentMenuId): ?>
+        <div class="card">
+            <div class="card-header">
+                <div class="menu-tab-bar">
                     <span class="card-title">菜单项</span>
-                    <div style="display:flex; gap:8px;">
-                        <button type="button" class="btn btn-sm btn-secondary" onclick="wp_toggle_card('add-item-card')">+ 添加菜单项</button>
-                        <form method="post" action="" style="display:inline;" onsubmit="return wp_confirm('删除菜单将同时删除其下所有菜单项，确定？')">
-                            <?php echo csrf_field(); ?>
-                            <input type="hidden" name="action" value="delete_menu">
-                            <input type="hidden" name="menu_id" value="<?php echo $currentMenuId; ?>">
-                            <button type="submit" class="btn btn-sm btn-danger">删除菜单</button>
-                        </form>
-                    </div>
+                    <span class="menu-tab-divider"></span>
+                    <?php foreach ($menus as $m): ?>
+                        <a href="<?php echo url('admin/index.php?page=menus&menu=' . $m['id']); ?>"
+                           class="menu-tab <?php echo $currentMenuId === (int)$m['id'] ? 'active' : ''; ?>">
+                            <?php echo e($m['name']); ?>
+                        </a>
+                    <?php endforeach; ?>
                 </div>
+                <div class="header-actions">
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="wp_toggle_card('add-item-card')">+ 添加菜单项</button>
+                    <form method="post" action="" style="display:inline;" onsubmit="return wp_confirm('删除菜单将同时删除其下所有菜单项，确定？')">
+                        <?php echo csrf_field(); ?>
+                        <input type="hidden" name="action" value="delete_menu">
+                        <input type="hidden" name="menu_id" value="<?php echo $currentMenuId; ?>">
+                        <button type="submit" class="btn btn-sm btn-danger">删除菜单</button>
+                    </form>
+                </div>
+            </div>
 
                 <!-- 添加菜单项表单（默认隐藏） -->
                 <div id="add-item-card" style="display:none; margin-bottom:16px; padding:16px; border:1px solid #eee; border-radius:8px; background:#fafafa;">
@@ -213,7 +204,6 @@ ob_start();
                 </div>
             </div>
         <?php endif; ?>
-    </div>
 </div>
 
 <script>

@@ -378,27 +378,29 @@ else:
 <!-- 主题列表 -->
 <div class="card">
     <div class="card-header"><span class="card-title">已安装的主题</span></div>
-    <div class="stat-grid">
+    <div class="theme-list">
         <?php foreach ($themes as $t): ?>
-            <div class="stat-card theme-card" style="flex-direction:column; align-items:flex-start;" onclick="location.href='<?php echo url('admin/index.php?page=theme&theme=' . $t['slug']); ?>'">
-                <div style="width:100%; height:120px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius:8px; margin-bottom:12px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:28px; font-weight:700;">
-                    <?php echo e($t['name']); ?>
+            <div class="theme-row" onclick="location.href='<?php echo url('admin/index.php?page=theme&theme=' . $t['slug']); ?>'">
+                <div class="theme-thumb"><?php echo e($t['name']); ?></div>
+                <div class="theme-row-info">
+                    <div class="theme-row-name"><?php echo e($t['name']); ?></div>
+                    <div class="theme-row-desc"><?php echo e($t['description'] ?: '暂无描述'); ?></div>
+                    <div class="theme-row-meta">
+                        <?php echo $t['author'] ? '作者：' . e($t['author']) . ' · ' : ''; ?>v<?php echo e($t['version']); ?>
+                    </div>
                 </div>
-                <div style="font-weight:700; font-size:16px;"><?php echo e($t['name']); ?></div>
-                <div style="font-size:13px; color:#888; margin:4px 0;"><?php echo e($t['description'] ?: '暂无描述'); ?></div>
-                <div style="font-size:12px; color:#aaa; margin-bottom:12px;">
-                    <?php echo $t['author'] ? '作者：' . e($t['author']) . ' · ' : ''; ?>v<?php echo e($t['version']); ?>
+                <div class="theme-row-action">
+                    <?php if ($activeTheme === $t['slug']): ?>
+                        <span class="badge badge-green">当前主题</span>
+                    <?php else: ?>
+                        <form method="post" action="" onclick="event.stopPropagation();">
+                            <?php echo csrf_field(); ?>
+                            <input type="hidden" name="action" value="activate">
+                            <input type="hidden" name="theme" value="<?php echo e($t['slug']); ?>">
+                            <button type="submit" class="btn btn-primary btn-sm">启用</button>
+                        </form>
+                    <?php endif; ?>
                 </div>
-                <?php if ($activeTheme === $t['slug']): ?>
-                    <span class="badge badge-green">当前主题</span>
-                <?php else: ?>
-                    <form method="post" action="" style="display:inline;" onclick="event.stopPropagation();">
-                        <?php echo csrf_field(); ?>
-                        <input type="hidden" name="action" value="activate">
-                        <input type="hidden" name="theme" value="<?php echo e($t['slug']); ?>">
-                        <button type="submit" class="btn btn-primary btn-sm">启用</button>
-                    </form>
-                <?php endif; ?>
             </div>
         <?php endforeach; ?>
     </div>

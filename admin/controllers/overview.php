@@ -22,6 +22,16 @@ ob_start();
             <tr><td>当前主题</td><td><?php echo e(setting('theme', 'default')); ?></td></tr>
             <tr><td>时区</td><td><?php echo date_default_timezone_get(); ?></td></tr>
             <tr><td>开源地址</td><td><a href="https://github.com/likeweixue/wordpowered" target="_blank">https://github.com/likeweixue/wordpowered</a></td></tr>
+            <tr><td>项目官网</td><td><a href="https://wordpowered.likeweixue.com" target="_blank">https://wordpowered.likeweixue.com</a></td></tr>
+            <tr>
+                <td>贡献者</td>
+                <td>
+                    <span class="badge badge-gray" style="margin-right:6px;">WorkBuddy</span>
+                    <span class="badge badge-gray" style="margin-right:6px;">DeepSeek</span>
+                    <span class="badge badge-gray" style="margin-right:6px;">Trae</span>
+                    <span class="badge badge-gray">麻昌生</span>
+                </td>
+            </tr>
         </tbody>
     </table>
 </div>

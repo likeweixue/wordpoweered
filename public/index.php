@@ -134,12 +134,15 @@ if ($path === '/' || $path === '/index.php') {
     }
     Post::incrementViews($post['id']);
     $tags = Post::tags($post['id']);
-    $comments = $post['comment_status'] === 'open' ? Comment::byPost($post['id']) : [];
+    $commentOpen = $post['comment_status'] === 'open' && setting('comment_enabled', '1') === '1';
+    $comments = $commentOpen ? Comment::byPost($post['id']) : [];
 
     // 处理评论提交
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $post['comment_status'] === 'open') {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $commentOpen) {
         if (!Csrf::verify($_POST['_token'] ?? '')) {
             flash('error', '会话已过期，请重试。');
+        } elseif (setting('comment_login_required', '0') === '1' && !\App\Core\Auth::check()) {
+            flash('error', '请先登录后再发表评论。');
         } else {
             $authorName = trim($_POST['author_name'] ?? '');
             $content = trim($_POST['content'] ?? '');
@@ -160,7 +163,7 @@ if ($path === '/' || $path === '/index.php') {
         redirect('article/' . $post['slug'] . '#comments');
     }
 
-    render_template('header', ['pageTitle' => $post['title']]);
+    render_template('header', ['pageTitle' => $post['title'], 'isContentPage' => true]);
     render_template('single', compact('post', 'tags', 'comments'));
     render_template('footer');
 
@@ -227,7 +230,7 @@ if ($path === '/' || $path === '/index.php') {
         render_template('footer');
         exit;
     }
-    render_template('header', ['pageTitle' => $page['title']]);
+    render_template('header', ['pageTitle' => $page['title'], 'isContentPage' => true]);
     render_template('page', compact('page'));
     render_template('footer');
 

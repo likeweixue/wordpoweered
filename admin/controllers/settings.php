@@ -1,14 +1,57 @@
 <?php
 /**
- * 系统设置（标签页：站点设置 / 文章设置）
+ * 系统设置（标签页：站点 / 文章 / 邮箱 / 用户 / 附件 / 评论 / 代码注入 / 个性化）
  */
 
 declare(strict_types=1);
 
 use App\Models\Setting;
 use App\Core\Csrf;
+use App\Core\Upload;
 
 $pageTitle = '系统设置';
+
+// 媒体选择器（隐藏字段 id 约定为 {$name}-input）
+function settings_media_field(string $name, string $value, string $text = '选择图片'): string
+{
+    $previewId = 'media-preview-' . $name;
+    ob_start();
+    ?>
+    <div class="upload-zone" onclick="wp_toggle_upload_panel('<?php echo e($name); ?>')">
+        <span class="upload-zone-plus">+</span>
+        <span class="upload-zone-text"><?php echo e($text); ?></span>
+    </div>
+    <div class="upload-panel" id="upload-panel-<?php echo e($name); ?>" style="display:none;">
+        <label for="media-file-<?php echo e($name); ?>" class="upload-option" style="cursor:pointer;">上传</label>
+        <button type="button" class="upload-option" onclick="wp_open_attachment_library('<?php echo e($name); ?>')">附件库</button>
+        <button type="button" class="upload-option" onclick="wp_show_link_input('<?php echo e($name); ?>')">链接</button>
+        <div class="upload-link-row" id="upload-link-row-<?php echo e($name); ?>" style="display:none;">
+            <input type="text" placeholder="粘贴图片链接 (https://...)">
+            <button type="button" class="btn btn-sm btn-primary" onclick="wp_apply_media_url('<?php echo e($name); ?>', '<?php echo e($name); ?>-input', '<?php echo $previewId; ?>')">确定</button>
+        </div>
+    </div>
+    <input type="file" name="<?php echo e($name); ?>_file" id="media-file-<?php echo e($name); ?>" accept="image/*" style="display:none;"
+           onchange="wp_media_file_change('<?php echo e($name); ?>', '<?php echo e($name); ?>-input', '<?php echo $previewId; ?>')">
+    <div class="hint" id="media-name-<?php echo e($name); ?>" style="margin-left:0;"></div>
+    <div style="margin-top:8px;">
+        <img id="<?php echo $previewId; ?>" src="<?php echo e($value); ?>" style="max-height:56px; border-radius:4px; border:1px solid #e5e5e5;<?php echo $value === '' ? 'display:none;' : ''; ?>">
+    </div>
+    <?php
+    return (string)ob_get_clean();
+}
+
+// 保存时处理上传文件，返回最终地址
+function settings_media_value(string $name, string $current): string
+{
+    if (!empty($_FILES[$name . '_file']['name']) && ($_FILES[$name . '_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+        $up = Upload::file($_FILES[$name . '_file'], 'brand');
+        if ($up['success']) {
+            return $up['path'];
+        }
+        flash('error', $up['error']);
+    }
+    return trim($_POST[$name] ?? $current);
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!Csrf::verify($_POST['_token'] ?? '')) {
@@ -20,7 +63,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'posts_per_page' => trim($_POST['posts_per_page'] ?? '10'),
                 'post_url_style' => $_POST['post_url_style'] ?? 'slug',
                 'show_cover' => isset($_POST['show_cover']) ? '1' : '0',
-                'comment_auto_approve' => isset($_POST['comment_auto_approve']) ? '1' : '0',
             ]);
         } elseif ($tab === 'mail') {
             Setting::save([
@@ -32,14 +74,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'mail_encryption' => $_POST['mail_encryption'] ?? 'tls',
                 'mail_enabled' => isset($_POST['mail_enabled']) ? '1' : '0',
             ]);
+        } elseif ($tab === 'users') {
+            Setting::save([
+                'allow_registration' => isset($_POST['allow_registration']) ? '1' : '0',
+                'default_role' => $_POST['default_role'] ?? 'subscriber',
+                'registration_audit' => isset($_POST['registration_audit']) ? '1' : '0',
+                'allow_user_post' => isset($_POST['allow_user_post']) ? '1' : '0',
+            ]);
+        } elseif ($tab === 'uploads') {
+            Setting::save([
+                'upload_storage' => $_POST['upload_storage'] ?? 'local',
+                'upload_max_size' => trim($_POST['upload_max_size'] ?? '50'),
+                'upload_extensions' => trim($_POST['upload_extensions'] ?? ''),
+                'oss_endpoint' => trim($_POST['oss_endpoint'] ?? ''),
+                'oss_bucket' => trim($_POST['oss_bucket'] ?? ''),
+                'oss_access_key' => trim($_POST['oss_access_key'] ?? ''),
+                'oss_secret_key' => trim($_POST['oss_secret_key'] ?? ''),
+                'oss_domain' => trim($_POST['oss_domain'] ?? ''),
+            ]);
+        } elseif ($tab === 'comments') {
+            Setting::save([
+                'comment_enabled' => isset($_POST['comment_enabled']) ? '1' : '0',
+                // 「需要审核」勾选时关闭自动通过
+                'comment_auto_approve' => isset($_POST['comment_audit']) ? '0' : '1',
+                'comment_login_required' => isset($_POST['comment_login_required']) ? '1' : '0',
+            ]);
+        } elseif ($tab === 'code') {
+            Setting::save([
+                'code_head_global' => (string)($_POST['code_head_global'] ?? ''),
+                'code_head_content' => (string)($_POST['code_head_content'] ?? ''),
+                'code_footer' => (string)($_POST['code_footer'] ?? ''),
+            ]);
+        } elseif ($tab === 'personal') {
+            $data = [];
+            foreach (['admin_login_bg', 'admin_login_logo', 'admin_logo'] as $name) {
+                $data[$name] = settings_media_value($name, (string)setting($name, ''));
+            }
+            Setting::save($data);
         } else {
             Setting::save([
                 'site_name' => trim($_POST['site_name'] ?? ''),
                 'site_description' => trim($_POST['site_description'] ?? ''),
                 'site_url' => trim($_POST['site_url'] ?? ''),
-                'site_logo' => trim($_POST['site_logo'] ?? ''),
+                'site_logo' => settings_media_value('site_logo', (string)setting('site_logo', '')),
                 'footer_text' => trim($_POST['footer_text'] ?? ''),
-                'allow_registration' => isset($_POST['allow_registration']) ? '1' : '0',
             ]);
         }
         flash('success', '设置已保存。');
@@ -48,14 +126,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $tab = $_GET['tab'] ?? 'site';
+$tabs = [
+    'site' => '站点设置',
+    'article' => '文章设置',
+    'mail' => '邮箱设置',
+    'users' => '用户设置',
+    'uploads' => '附件设置',
+    'comments' => '评论设置',
+    'code' => '代码注入',
+    'personal' => '个性化',
+];
 
 ob_start();
 ?>
 <div class="card">
     <div class="theme-tabs">
-        <a href="<?php echo url('admin/index.php?page=settings&tab=site'); ?>" class="theme-tab <?php echo $tab === 'site' ? 'active' : ''; ?>">站点设置</a>
-        <a href="<?php echo url('admin/index.php?page=settings&tab=article'); ?>" class="theme-tab <?php echo $tab === 'article' ? 'active' : ''; ?>">文章设置</a>
-        <a href="<?php echo url('admin/index.php?page=settings&tab=mail'); ?>" class="theme-tab <?php echo $tab === 'mail' ? 'active' : ''; ?>">邮箱设置</a>
+        <?php foreach ($tabs as $key => $label): ?>
+            <a href="<?php echo url('admin/index.php?page=settings&tab=' . $key); ?>" class="theme-tab <?php echo $tab === $key ? 'active' : ''; ?>"><?php echo e($label); ?></a>
+        <?php endforeach; ?>
     </div>
 
     <?php if ($tab === 'mail'): ?>
@@ -127,13 +215,6 @@ ob_start();
             </div>
         </div>
         <div class="form-group">
-            <label>评论设置</label>
-            <label class="checkbox" style="margin-top:8px;">
-                <input type="checkbox" name="comment_auto_approve" value="1" <?php echo setting('comment_auto_approve', '1') === '1' ? 'checked' : ''; ?>>
-                评论自动通过审核
-            </label>
-        </div>
-        <div class="form-group">
             <label>首页显示</label>
             <label class="checkbox" style="margin-top:8px;">
                 <input type="checkbox" name="show_cover" value="1" <?php echo setting('show_cover', '1') === '1' ? 'checked' : ''; ?>>
@@ -142,41 +223,202 @@ ob_start();
         </div>
         <button type="submit" class="btn btn-primary">保存文章设置</button>
     </form>
-    <?php else: ?>
-    <!-- 站点设置 -->
+    <?php elseif ($tab === 'users'): ?>
+    <!-- 用户设置 -->
     <form method="post" action="">
         <?php echo csrf_field(); ?>
-        <input type="hidden" name="tab" value="site">
+        <input type="hidden" name="tab" value="users">
+        <div class="form-group">
+            <label>注册设置</label>
+            <label class="checkbox" style="margin-top:8px;">
+                <input type="checkbox" name="allow_registration" value="1" <?php echo setting('allow_registration', '0') === '1' ? 'checked' : ''; ?>>
+                允许访客注册账号
+            </label>
+        </div>
+        <div class="form-group">
+            <label>注册审核</label>
+            <label class="checkbox" style="margin-top:8px;">
+                <input type="checkbox" name="registration_audit" value="1" <?php echo setting('registration_audit', '0') === '1' ? 'checked' : ''; ?>>
+                新注册用户需管理员审核后才能登录
+            </label>
+        </div>
+        <div class="form-group">
+            <label>投稿权限</label>
+            <label class="checkbox" style="margin-top:8px;">
+                <input type="checkbox" name="allow_user_post" value="1" <?php echo setting('allow_user_post', '1') === '1' ? 'checked' : ''; ?>>
+                允许注册用户投稿文章
+            </label>
+        </div>
+        <div class="form-group">
+            <label>新用户默认用户组</label>
+            <select name="default_role">
+                <?php $role = setting('default_role', 'subscriber'); ?>
+                <option value="subscriber" <?php echo $role === 'subscriber' ? 'selected' : ''; ?>>订阅者（仅阅读与评论）</option>
+                <option value="author" <?php echo $role === 'author' ? 'selected' : ''; ?>>作者（撰写并管理自己的文章）</option>
+                <option value="editor" <?php echo $role === 'editor' ? 'selected' : ''; ?>>编辑（管理全部内容）</option>
+            </select>
+            <div class="hint" style="margin-top:4px;">用户组权限顺序：管理员 &gt; 编辑 &gt; 作者 &gt; 订阅者。</div>
+        </div>
+        <button type="submit" class="btn btn-primary">保存用户设置</button>
+    </form>
+    <?php elseif ($tab === 'uploads'): ?>
+    <!-- 附件设置 -->
+    <form method="post" action="">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="tab" value="uploads">
+        <div class="form-group">
+            <label>存储方式</label>
+            <select name="upload_storage">
+                <?php $storage = setting('upload_storage', 'local'); ?>
+                <option value="local" <?php echo $storage === 'local' ? 'selected' : ''; ?>>本地目录（public/uploads）</option>
+                <option value="oss" <?php echo $storage === 'oss' ? 'selected' : ''; ?>>OSS 对象存储</option>
+                <option value="imagehost" <?php echo $storage === 'imagehost' ? 'selected' : ''; ?>>图床（外链）</option>
+            </select>
+        </div>
         <div class="form-row">
             <div class="form-group">
-                <label>站点名称</label>
-                <input type="text" name="site_name" value="<?php echo e(setting('site_name', 'Wordpowered')); ?>">
+                <label>附件大小限制（MB）</label>
+                <input type="number" name="upload_max_size" value="<?php echo e(setting('upload_max_size', '50')); ?>" min="1">
             </div>
             <div class="form-group">
-                <label>站点地址</label>
-                <input type="text" name="site_url" value="<?php echo e(setting('site_url', '')); ?>" placeholder="留空自动探测">
+                <label>附件存放目录</label>
+                <input type="text" value="<?php echo e(WP_UPLOADS); ?>" disabled>
             </div>
+        </div>
+        <div class="form-group">
+            <label>允许的扩展名（英文逗号分隔）</label>
+            <input type="text" name="upload_extensions" value="<?php echo e(setting('upload_extensions', 'jpg,jpeg,png,gif,webp,svg,pdf,doc,docx,xls,xlsx,zip,mp3,mp4')); ?>">
+            <div class="hint" style="margin-top:4px;">留空使用默认列表；危险扩展名（php、phtml 等）始终禁止。</div>
+        </div>
+        <h3 style="margin:18px 0 12px; font-size:15px;">OSS / 图床配置</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Endpoint</label>
+                <input type="text" name="oss_endpoint" value="<?php echo e(setting('oss_endpoint', '')); ?>" placeholder="oss-cn-hangzhou.aliyuncs.com">
+            </div>
+            <div class="form-group">
+                <label>Bucket</label>
+                <input type="text" name="oss_bucket" value="<?php echo e(setting('oss_bucket', '')); ?>" placeholder="my-bucket">
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>AccessKey ID</label>
+                <input type="text" name="oss_access_key" value="<?php echo e(setting('oss_access_key', '')); ?>">
+            </div>
+            <div class="form-group">
+                <label>AccessKey Secret</label>
+                <input type="password" name="oss_secret_key" value="<?php echo e(setting('oss_secret_key', '')); ?>">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>访问域名（CDN / 自定义域名）</label>
+            <input type="text" name="oss_domain" value="<?php echo e(setting('oss_domain', '')); ?>" placeholder="https://img.example.com">
+        </div>
+        <p class="hint">当前版本会保存 OSS 配置，附件仍保存在本地目录；接入直传后自动切换。</p>
+        <button type="submit" class="btn btn-primary">保存附件设置</button>
+    </form>
+    <?php elseif ($tab === 'comments'): ?>
+    <!-- 评论设置 -->
+    <form method="post" action="">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="tab" value="comments">
+        <div class="form-group">
+            <label>评论开关</label>
+            <label class="checkbox" style="margin-top:8px;">
+                <input type="checkbox" name="comment_enabled" value="1" <?php echo setting('comment_enabled', '1') === '1' ? 'checked' : ''; ?>>
+                全站默认开启评论
+            </label>
+        </div>
+        <div class="form-group">
+            <label>审核</label>
+            <label class="checkbox" style="margin-top:8px;">
+                <input type="checkbox" name="comment_audit" value="1" <?php echo setting('comment_auto_approve', '1') === '1' ? '' : 'checked'; ?>>
+                新评论需要审核后才显示
+            </label>
+        </div>
+        <div class="form-group">
+            <label>评论权限</label>
+            <label class="checkbox" style="margin-top:8px;">
+                <input type="checkbox" name="comment_login_required" value="1" <?php echo setting('comment_login_required', '0') === '1' ? 'checked' : ''; ?>>
+                仅登录用户可评论
+            </label>
+        </div>
+        <button type="submit" class="btn btn-primary">保存评论设置</button>
+    </form>
+    <?php elseif ($tab === 'code'): ?>
+    <!-- 代码注入 -->
+    <form method="post" action="">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="tab" value="code">
+        <div class="form-group">
+            <label>全局 head 标签</label>
+            <textarea name="code_head_global" rows="6" placeholder="<meta>、<link>、<style>、统计脚本等"><?php echo e(setting('code_head_global', '')); ?></textarea>
+            <div class="hint" style="margin-top:4px;">输出到全站每个页面的 &lt;head&gt; 内。</div>
+        </div>
+        <div class="form-group">
+            <label>内容页 head 标签</label>
+            <textarea name="code_head_content" rows="6" placeholder="仅文章 / 页面详情页生效"><?php echo e(setting('code_head_content', '')); ?></textarea>
+        </div>
+        <div class="form-group">
+            <label>页脚代码</label>
+            <textarea name="code_footer" rows="6" placeholder="统计代码、客服组件等"><?php echo e(setting('code_footer', '')); ?></textarea>
+            <div class="hint" style="margin-top:4px;">输出在 &lt;/body&gt; 之前。</div>
+        </div>
+        <p class="hint">支持 HTML / CSS / JavaScript，请仅粘贴可信代码。</p>
+        <button type="submit" class="btn btn-primary">保存代码注入</button>
+    </form>
+    <?php elseif ($tab === 'personal'): ?>
+    <!-- 个性化 -->
+    <form method="post" action="" enctype="multipart/form-data">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="tab" value="personal">
+        <div class="form-group">
+            <label>后台登录背景图</label>
+            <input type="hidden" name="admin_login_bg" id="admin_login_bg-input" value="<?php echo e(setting('admin_login_bg', '')); ?>">
+            <?php echo settings_media_field('admin_login_bg', (string)setting('admin_login_bg', ''), '选择背景图'); ?>
+            <div class="hint" style="margin-top:4px;">留空使用纯色背景。</div>
+        </div>
+        <div class="form-group">
+            <label>后台登录 Logo</label>
+            <input type="hidden" name="admin_login_logo" id="admin_login_logo-input" value="<?php echo e(setting('admin_login_logo', '')); ?>">
+            <?php echo settings_media_field('admin_login_logo', (string)setting('admin_login_logo', ''), '选择登录页 Logo'); ?>
+            <div class="hint" style="margin-top:4px;">留空显示 Wordpowered 文字标识。</div>
+        </div>
+        <div class="form-group">
+            <label>后台侧栏 Logo</label>
+            <input type="hidden" name="admin_logo" id="admin_logo-input" value="<?php echo e(setting('admin_logo', '')); ?>">
+            <?php echo settings_media_field('admin_logo', (string)setting('admin_logo', ''), '选择后台 Logo'); ?>
+            <div class="hint" style="margin-top:4px;">显示在后台左上角品牌处，留空使用默认标识。</div>
+        </div>
+        <button type="submit" class="btn btn-primary">保存个性化设置</button>
+    </form>
+    <?php else: ?>
+    <!-- 站点设置 -->
+    <form method="post" action="" enctype="multipart/form-data">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="tab" value="site">
+        <div class="form-group">
+            <label>站点名称</label>
+            <input type="text" name="site_name" value="<?php echo e(setting('site_name', 'Wordpowered')); ?>">
+        </div>
+        <div class="form-group">
+            <label>站点地址</label>
+            <input type="text" name="site_url" value="<?php echo e(setting('site_url', '')); ?>" placeholder="留空自动探测">
         </div>
         <div class="form-group">
             <label>站点副标题 / 描述</label>
             <input type="text" name="site_description" value="<?php echo e(setting('site_description', '')); ?>">
         </div>
-        <div class="form-row">
-            <div class="form-group">
-                <label>站点 Logo（图床链接）</label>
-                <input type="text" name="site_logo" value="<?php echo e(setting('site_logo', '')); ?>" placeholder="https://... 留空使用文字 Logo">
-            </div>
-            <div class="form-group">
-                <label>页脚文字</label>
-                <input type="text" name="footer_text" value="<?php echo e(setting('footer_text', '')); ?>">
-            </div>
+        <div class="form-group">
+            <label>站点 Logo</label>
+            <input type="hidden" name="site_logo" id="site_logo-input" value="<?php echo e(setting('site_logo', '')); ?>">
+            <?php echo settings_media_field('site_logo', (string)setting('site_logo', ''), '选择站点 Logo'); ?>
+            <div class="hint" style="margin-top:4px;">支持从图床、附件库或本地上传；留空使用文字 Logo。</div>
         </div>
         <div class="form-group">
-            <label>注册设置</label>
-            <label class="checkbox" style="margin-top:8px;">
-                <input type="checkbox" name="allow_registration" value="1" <?php echo setting('allow_registration', '0') === '1' ? 'checked' : ''; ?>>
-                允许用户注册
-            </label>
+            <label>页脚文字</label>
+            <input type="text" name="footer_text" value="<?php echo e(setting('footer_text', '')); ?>">
         </div>
         <button type="submit" class="btn btn-primary">保存站点设置</button>
     </form>

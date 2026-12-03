@@ -6,6 +6,12 @@
 
 declare(strict_types=1);
 
+// 齿轮图标（8 齿 + 中心圆孔）
+function admin_gear_svg(string $size = '18'): string
+{
+    return '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.5.5 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>';
+}
+
 // 图标函数（复古 SVG）
 function admin_icon(string $name): string
 {
@@ -19,11 +25,11 @@ function admin_icon(string $name): string
         'image'    => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 4h18v16H3V4zm2 2v10l4-4 3 3 3-3 4 4V6H5z"/></svg>',
         'palette'  => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20c1 0 1.5-.8 1.5-1.5 0-.4-.1-.7-.3-1-.2-.3-.3-.6-.3-.9 0-.8.7-1.5 1.5-1.5H16a6 6 0 0 0 6-6c0-5-4.5-9.1-10-9.1z"/></svg>',
         'menu'     => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/></svg>',
-        'settings' => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 4l-1.6-1.3.4-2-2-.7-.9 1.8a7 7 0 0 0-1.7-1l.2-2-2-.7-1 1.8a7 7 0 0 0-1.9 0l-1-1.8-2 .7.2 2a7 7 0 0 0-1.7 1l-.9-1.8-2 .7.4 2L3 12l1.6 1.3-.4 2 2 .7.9-1.8a7 7 0 0 0 1.7 1l-.2 2 2 .7 1-1.8a7 7 0 0 0 1.9 0l1 1.8 2-.7-.2-2a7 7 0 0 0 1.7-1l.9 1.8 2-.7-.4-2L21 12z"/></svg>',
+        'settings' => admin_gear_svg(),
         'people'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3 0-6 1.5-6 4.5V19h12v-1.5C15 14.5 12 13 9 13zm7-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c.5 0 1 .1 1.5.2 1 .3 1.8.8 2.5 1.4.3-.5.5-1.1.5-1.6 0-2.6-2.5-4-5.5-4 .6 0 1 .4 1 1s-.4 1-1 1c.3 0 .6.1.9.2.2.4.3.8.3 1.3.1.3.2.5.2.8.2-.1.4-.3.6-.3z"/></svg>',
         'database' => '<svg viewBox="0 0 24 24" width="18" height="18"><ellipse fill="currentColor" cx="12" cy="5" rx="8" ry="3"/><path fill="currentColor" d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5c0 1.7-3.6 3-8 3s-8-1.3-8-3zm0 9v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7c0 1.7-3.6 3-8 3s-8-1.3-8-3z"/></svg>',
         'logout'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M5 3h9v2H5v14h9v2H5V3zm12 5l-1.4 1.4L18.2 12H9v2h9.2l-2.6 2.6L17 18l5-5-5-5z"/></svg>',
-        'gear'     => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 4l-1.6-1.3.4-2-2-.7-.9 1.8a7 7 0 0 0-1.7-1l.2-2-2-.7-1 1.8a7 7 0 0 0-1.9 0l-1-1.8-2 .7.2 2a7 7 0 0 0-1.7 1l-.9-1.8-2 .7.4 2L3 12l1.6 1.3-.4 2 2 .7.9-1.8a7 7 0 0 0 1.7 1l-.2 2 2 .7 1-1.8a7 7 0 0 0 1.9 0l1 1.8 2-.7-.2-2a7 7 0 0 0 1.7-1l.9 1.8 2-.7-.4-2L21 12z"/></svg>',
+        'gear'     => admin_gear_svg(),
     ];
     return $icons[$name] ?? $icons['file'];
 }
@@ -34,7 +40,7 @@ function admin_icon(string $name): string
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?php echo e($pageTitle ?? '后台'); ?> - <?php echo e(setting('site_name', 'Wordpowered')); ?></title>
-<link rel="stylesheet" href="<?php echo url('admin/assets/css/admin.css'); ?>">
+<link rel="stylesheet" href="<?php echo url('admin/assets/css/admin.css'); ?>?v=<?php echo (int)(@filemtime(WP_ADMIN . '/assets/css/admin.css') ?: time()); ?>">
 </head>
 <body>
 <div class="admin-shell">
@@ -42,7 +48,12 @@ function admin_icon(string $name): string
     <aside class="sidebar">
         <div class="sidebar-brand">
             <a href="<?php echo url(); ?>" title="返回前台首页">
-                <span class="brand-dot"></span>
+                <?php if ((string)setting('admin_logo', '') !== ''): ?>
+                    <?php $adminLogoSrc = preg_match('#^https?://#i', (string)setting('admin_logo')) ? (string)setting('admin_logo') : url((string)setting('admin_logo')); ?>
+                    <img src="<?php echo e($adminLogoSrc); ?>" alt="Logo" class="brand-logo-admin">
+                <?php else: ?>
+                    <span class="brand-dot"></span>
+                <?php endif; ?>
                 <span class="brand-name">Wordpowered</span>
             </a>
         </div>
@@ -130,6 +141,6 @@ function admin_icon(string $name): string
         </main>
     </div>
 </div>
-<script src="<?php echo url('admin/assets/js/admin.js'); ?>"></script>
+<script src="<?php echo url('admin/assets/js/admin.js'); ?>?v=<?php echo (int)(@filemtime(WP_ADMIN . '/assets/js/admin.js') ?: time()); ?>"></script>
 </body>
 </html>

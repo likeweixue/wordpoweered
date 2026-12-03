@@ -14,13 +14,17 @@ use App\Core\Upload;
 
 $pageTitle = '写文章';
 
+// 个人中心态：保持精简侧栏
+$selfMode = (($_GET['self'] ?? '') === '1') || !Auth::isAdmin();
+$selfSuffix = $selfMode ? '&self=1' : '';
+
 $id = (int)($_GET['id'] ?? 0);
 $post = $id > 0 ? Post::find($id) : null;
 
 // 非管理员不能编辑他人文章
 if ($post !== null && !Auth::isAdmin() && (int)$post['author_id'] !== Auth::id()) {
     flash('error', '无权编辑该文章。');
-    redirect('admin/index.php?page=posts');
+    redirect('admin/index.php?page=posts' . $selfSuffix);
 }
 
 $categories = Category::all();
@@ -31,7 +35,7 @@ $selectedTags = $post ? array_column(Post::tags($post['id']), 'id') : [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!Csrf::verify($_POST['_token'] ?? '')) {
         flash('error', 'CSRF 校验失败。');
-        redirect('admin/index.php?page=posts');
+        redirect('admin/index.php?page=posts' . $selfSuffix);
     }
 
     // AJAX：创建标签（回车创建）
@@ -114,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($title === '') {
         flash('error', '标题不能为空。');
-        redirect('admin/index.php?page=post_edit' . ($id ? '&id=' . $id : ''));
+        redirect('admin/index.php?page=post_edit' . ($id ? '&id=' . $id : '') . $selfSuffix);
     }
 
     // 生成 slug（按设置的链接后缀风格）
@@ -171,9 +175,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $newId = Post::create($data);
         Post::syncTags($newId, $tagIds);
         flash('success', '文章已保存。');
-        redirect('admin/index.php?page=post_edit&id=' . $newId);
+        redirect('admin/index.php?page=post_edit&id=' . $newId . $selfSuffix);
     }
-    redirect('admin/index.php?page=post_edit&id=' . ($post['id'] ?? $newId));
+    redirect('admin/index.php?page=post_edit&id=' . ($post['id'] ?? $newId) . $selfSuffix);
 }
 
 ob_start();
@@ -443,7 +447,7 @@ $isNew = $post === null;
 $content = ob_get_clean();
 
 // 顶栏按钮：保存草稿 + 发布
-$topbarAction = '<a href="' . url('admin/index.php?page=posts') . '" class="btn btn-sm btn-secondary">返回</a>'
+$topbarAction = '<a href="' . url('admin/index.php?page=posts' . $selfSuffix) . '" class="btn btn-sm btn-secondary">返回</a>'
     . '<button type="button" class="btn btn-sm btn-secondary" onclick="wp_save_draft()">保存草稿</button>'
     . '<button type="button" class="btn btn-sm btn-primary" onclick="wp_open_publish()">发布</button>';
 

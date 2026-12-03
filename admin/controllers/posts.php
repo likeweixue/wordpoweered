@@ -21,6 +21,10 @@ $filterTag = (int)($_GET['tag'] ?? 0);
 $filterAuthor = (int)($_GET['author'] ?? 0);
 $filterVisibility = $_GET['visibility'] ?? '';
 
+// 个人中心态：self=1 或非管理员，只看自己的文章，侧栏保持精简
+$selfMode = (($_GET['self'] ?? '') === '1') || !Auth::isAdmin();
+$selfSuffix = $selfMode ? '&self=1' : '';
+
 // 处理操作
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!Csrf::verify($_POST['_token'] ?? '')) {
@@ -47,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('success', '文章已取消发布。');
         }
     }
-    redirect('admin/index.php?page=posts&status=' . urlencode($status));
+    redirect('admin/index.php?page=posts&status=' . urlencode($status) . $selfSuffix);
 }
 
 $filters = [];
@@ -56,7 +60,7 @@ if ($filterTag > 0) $filters['tag_id'] = $filterTag;
 if ($filterVisibility !== '') $filters['visibility'] = $filterVisibility;
 
 // 个人中心态（self=1）或非管理员：只看自己的文章
-if ((($_GET['self'] ?? '') === '1') || !Auth::isAdmin()) {
+if ($selfMode) {
     $filters['author_id'] = Auth::id();
 }
 
@@ -71,19 +75,20 @@ $allTags = \App\Models\Tag::all();
 $allUsers = \App\Models\User::all();
 
 // 顶栏主操作按钮
-$topbarAction = '<a href="' . url('admin/index.php?page=post_edit') . '" class="btn btn-sm btn-primary">+ 写文章</a>';
+$topbarAction = '<a href="' . url('admin/index.php?page=post_edit' . $selfSuffix) . '" class="btn btn-sm btn-primary">+ 写文章</a>';
 
 ob_start();
 ?>
 <div class="card">
     <div class="card-header">
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:nowrap; overflow:hidden; min-width:0;">
-            <a href="<?php echo url('admin/index.php?page=posts'); ?>" class="btn btn-sm <?php echo $status === 'all' ? 'btn-primary' : 'btn-secondary'; ?>">全部</a>
-            <a href="<?php echo url('admin/index.php?page=posts&status=published'); ?>" class="btn btn-sm <?php echo $status === 'published' ? 'btn-primary' : 'btn-secondary'; ?>">已发布</a>
-            <a href="<?php echo url('admin/index.php?page=posts&status=draft'); ?>" class="btn btn-sm <?php echo $status === 'draft' ? 'btn-primary' : 'btn-secondary'; ?>">草稿</a>
+            <a href="<?php echo url('admin/index.php?page=posts' . $selfSuffix); ?>" class="btn btn-sm <?php echo $status === 'all' ? 'btn-primary' : 'btn-secondary'; ?>">全部</a>
+            <a href="<?php echo url('admin/index.php?page=posts&status=published' . $selfSuffix); ?>" class="btn btn-sm <?php echo $status === 'published' ? 'btn-primary' : 'btn-secondary'; ?>">已发布</a>
+            <a href="<?php echo url('admin/index.php?page=posts&status=draft' . $selfSuffix); ?>" class="btn btn-sm <?php echo $status === 'draft' ? 'btn-primary' : 'btn-secondary'; ?>">草稿</a>
             <form method="get" action="<?php echo url('admin/index.php'); ?>" style="display:flex; gap:6px; margin-left:8px; align-items:center;">
                 <input type="hidden" name="page" value="posts">
                 <input type="hidden" name="status" value="<?php echo e($status); ?>">
+                <?php if ($selfMode): ?><input type="hidden" name="self" value="1"><?php endif; ?>
                 <input type="text" name="search" value="<?php echo e($search); ?>" placeholder="搜索标题或内容..." class="search-input-sm">
                 <button type="submit" class="btn btn-sm btn-secondary search-btn-sm">搜索</button>
             </form>
@@ -92,6 +97,7 @@ ob_start();
             <form method="get" action="<?php echo url('admin/index.php'); ?>" style="display:flex; gap:6px; align-items:center;">
                 <input type="hidden" name="page" value="posts">
                 <input type="hidden" name="status" value="<?php echo e($status); ?>">
+                <?php if ($selfMode): ?><input type="hidden" name="self" value="1"><?php endif; ?>
                 <select name="category" class="search-input-sm" style="width:auto;" onchange="this.form.submit()">
                     <option value="0">全部分类</option>
                     <?php foreach ($allCategories as $c): ?>
@@ -147,7 +153,7 @@ ob_start();
                     <tr>
                         <td><input type="checkbox" name="ids[]" value="<?php echo $p['id']; ?>" class="row-checkbox"></td>
                         <td>
-                            <a href="<?php echo url('admin/index.php?page=post_edit&id=' . $p['id']); ?>"><?php echo e($p['title']); ?></a>
+                            <a href="<?php echo url('admin/index.php?page=post_edit&id=' . $p['id'] . $selfSuffix); ?>"><?php echo e($p['title']); ?></a>
                             <?php if ($p['cover']): ?><span style="color:#f6821f; font-size:12px;">🖼</span><?php endif; ?>
                             <?php if ($p['status'] === 'published'): ?>
                                 <a href="<?php echo url('article/' . e($p['slug'])); ?>" target="_blank" class="title-arrow" title="查看前台页面">
@@ -169,7 +175,7 @@ ob_start();
                                     <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
                                 </button>
                                 <div class="dropdown-menu">
-                                    <a href="<?php echo url('admin/index.php?page=post_edit&id=' . $p['id']); ?>" class="dropdown-item">编辑</a>
+                                    <a href="<?php echo url('admin/index.php?page=post_edit&id=' . $p['id'] . $selfSuffix); ?>" class="dropdown-item">编辑</a>
                                     <a href="<?php echo url('article/' . e($p['slug'])); ?>" target="_blank" class="dropdown-item">查看</a>
                                     <?php if ($p['status'] === 'published'): ?>
                                         <button type="submit" name="action" value="unpublish" class="dropdown-item danger" onclick="return wp_confirm('确定取消发布这篇文章吗？')">
@@ -195,7 +201,7 @@ ob_start();
             <?php if ($i === $pageNum): ?>
                 <span class="current"><?php echo $i; ?></span>
             <?php else: ?>
-                <a href="<?php echo url('admin/index.php?page=posts&status=' . urlencode($status) . '&search=' . urlencode($search) . '&p=' . $i); ?>"><?php echo $i; ?></a>
+                <a href="<?php echo url('admin/index.php?page=posts&status=' . urlencode($status) . '&search=' . urlencode($search) . '&p=' . $i . $selfSuffix); ?>"><?php echo $i; ?></a>
             <?php endif; ?>
         <?php endfor; ?>
     </div>

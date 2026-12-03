@@ -1160,6 +1160,16 @@ document.addEventListener('click', function (e) {
     }
 });
 
+// ===== 通用弹窗 =====
+function wp_open_modal(id) {
+    var modal = document.getElementById(id);
+    if (modal) modal.style.display = 'flex';
+}
+function wp_close_modal(id) {
+    var modal = document.getElementById(id);
+    if (modal) modal.style.display = 'none';
+}
+
 // ===== 编辑资料弹窗 =====
 function wp_open_edit_profile() {
     var modal = document.getElementById('edit-profile-modal');
@@ -1190,4 +1200,38 @@ function wp_open_attachment_library(name) {
     // 打开媒体库（新窗口），同时显示链接输入框便于粘贴图片地址
     window.open('admin/index.php?page=media', '_blank');
     wp_show_link_input(name);
+}
+
+// 通用媒体选择：图床链接写入隐藏字段并预览
+function wp_apply_media_url(name, hiddenId, previewId) {
+    var row = document.getElementById('upload-link-row-' + name);
+    var input = row ? row.querySelector('input') : null;
+    if (!input) return;
+    var url = input.value.trim();
+    if (!url) { alert('请输入图片链接'); return; }
+    var hidden = document.getElementById(hiddenId);
+    if (hidden) hidden.value = url;
+    var preview = document.getElementById(previewId);
+    if (preview) { preview.src = url; preview.style.display = ''; }
+    var file = document.getElementById('media-file-' + name);
+    if (file) file.value = '';
+    var nameEl = document.getElementById('media-name-' + name);
+    if (nameEl) nameEl.textContent = '图床链接';
+}
+
+// 通用媒体选择：本地文件预览
+function wp_media_file_change(name, hiddenId, previewId) {
+    var input = document.getElementById('media-file-' + name);
+    var file = input && input.files ? input.files[0] : null;
+    if (!file) return;
+    var hidden = document.getElementById(hiddenId);
+    if (hidden) hidden.value = '';
+    var nameEl = document.getElementById('media-name-' + name);
+    if (nameEl) nameEl.textContent = file.name;
+    var preview = document.getElementById(previewId);
+    if (preview && file.type.indexOf('image/') === 0) {
+        var reader = new FileReader();
+        reader.onload = function (ev) { preview.src = ev.target.result; preview.style.display = ''; };
+        reader.readAsDataURL(file);
+    }
 }
