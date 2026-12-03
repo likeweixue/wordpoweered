@@ -218,7 +218,7 @@ body.editor-zen .post-editor-layout { min-height: calc(100vh - 60px); }
 .btn-secondary:hover { background: #fafafa; }
 .btn-danger { background: #e5484d; color: #fff; }
 .btn-danger:hover { background: #d43a3f; }
-.btn-sm { padding: 4px 10px; font-size: 13px; }
+.btn-sm { height: 30px; padding: 0 12px; font-size: 13px; line-height: 1; }
 
 /* 表格 */
 .table-wrap { overflow-x: auto; }
@@ -280,11 +280,19 @@ input:focus, select:focus, textarea:focus {
 textarea { resize: vertical; min-height: 120px; }
 .form-row { display: flex; gap: 16px; }
 .form-row .form-group { flex: 1; }
+/* 主题 UI 设置：分节卡片，让零散字段排列更整齐 */
+.theme-ui-form .ui-section {
+    background: #fafafa; border: 1px solid var(--cf-border); border-radius: 4px;
+    padding: 18px 20px; margin-bottom: 14px;
+}
+.theme-ui-form .ui-section > h3 { font-size: 15px; margin-bottom: 14px; }
+.theme-ui-form .ui-section .form-group:last-child { margin-bottom: 0; }
+.theme-ui-form > .btn-primary { margin-top: 6px; }
 .checkbox { display: flex; align-items: center; gap: 8px; }
 .checkbox input { width: auto; }
 
 /* 提示 */
-.alert { padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 14px; }
+.alert { padding: 12px 16px; border-radius: 2px; margin-bottom: 16px; font-size: 14px; }
 .alert-success { background: #e6f7ee; border: 1px solid #b7e6c9; color: #166534; }
 .alert-error { background: #fdebec; border: 1px solid #f5c6c6; color: #b91c1c; }
 .alert-info { background: #e8f0fe; border: 1px solid #bfd7fb; color: #1a56db; }
@@ -501,7 +509,7 @@ input.editor-title-input::placeholder { color: #c0c0c0; }
 /* 紧凑搜索框 */
 .search-input-sm {
     width: 200px; height: 30px; padding: 0 12px;
-    border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px;
+    border: 1px solid #d9d9d9; border-radius: 2px; font-size: 13px;
 }
 .search-input-sm:focus { outline: none; border-color: var(--cf-primary); box-shadow: 0 0 0 2px rgba(28,28,30,.12); }
 .search-btn-sm { height: 30px; padding: 0 14px; white-space: nowrap; }
@@ -709,7 +717,7 @@ button.theme-tab { border: none; background: none; font-family: inherit; line-he
 .menu-item-row {
     display: flex; align-items: center; gap: 10px;
     padding: 10px 12px; background: #fff; border: 1px solid var(--cf-border);
-    border-radius: 6px; cursor: grab; transition: all .12s;
+    border-radius: 2px; cursor: grab; transition: all .12s;
 }
 .menu-item-row:hover { border-color: #d0d0d0; }
 .menu-item-row.dragging { opacity: .4; cursor: grabbing; }
@@ -771,6 +779,32 @@ button.theme-tab { border: none; background: none; font-family: inherit; line-he
     flex: 1; padding: 8px 12px; border: 1px solid var(--cf-border);
     border-radius: 4px; font-size: 13px;
 }
+
+/* 媒体预览图右上角三点菜单 */
+.media-field { position: relative; }
+.media-preview-wrap { position: relative; display: inline-block; margin-top: 8px; }
+.media-dots-btn {
+    position: absolute; top: -9px; right: -9px; z-index: 5;
+    width: 22px; height: 22px; padding: 0; border-radius: 50%;
+    background: #1c1c1e; color: #fff; border: 1px solid #fff;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.3); line-height: 0;
+}
+.media-dots-btn:hover { background: #000; }
+.media-dots-menu {
+    position: absolute; top: 14px; right: -9px; z-index: 60;
+    min-width: 156px; background: #fff; border: 1px solid var(--cf-border);
+    border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.12);
+    padding: 4px 0; overflow: hidden;
+}
+.media-dots-menu button {
+    display: block; width: 100%; text-align: left; padding: 8px 14px;
+    background: #fff; border: none; font-size: 13px; color: var(--cf-text);
+    cursor: pointer; line-height: 1.4;
+}
+.media-dots-menu button:hover { background: #f5f5f5; }
+.media-dots-menu button.danger { color: #b91c1c; }
+.media-dots-menu button.danger:hover { background: #fdebec; }
 
 /* ===== 通知设置开关 ===== */
 .notify-list { display: flex; flex-direction: column; }
@@ -921,6 +955,10 @@ button.theme-tab { border: none; background: none; font-family: inherit; line-he
 .wp-select-option .wp-check { color: var(--cf-primary, #3b82f6); flex-shrink: 0; }
 .wp-select-empty { padding: 12px; text-align: center; color: #aaa; font-size: 12px; }
 .wp-select select { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+/* 紧凑筛选行：自定义下拉与 btn-sm / search-input-sm 等高（30px） */
+.wp-select:has(> select.search-input-sm) .wp-select-display {
+    min-height: 30px; height: 30px; padding: 0 10px; font-size: 13px; border-radius: 2px;
+}
 
 /* 编辑器二级面板吸附在工具栏下方，长文滚动时仍可操作 */
 .editor-body-wrap .insert-panel,

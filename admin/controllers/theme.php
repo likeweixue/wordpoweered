@@ -262,6 +262,7 @@ if ($currentTheme):
         <input type="hidden" name="theme" value="<?php echo e($currentTheme['slug']); ?>">
         <input type="file" name="carousel_upload" id="carousel-upload-input" accept="image/*" style="display:none;" onchange="wp_carousel_upload_change()">
 
+        <div class="ui-section">
         <h3 style="margin-bottom:14px;">轮播图</h3>
         <div class="form-group">
             <label class="checkbox">
@@ -339,8 +340,9 @@ if ($currentTheme):
             </div>
         </div>
 
-        <hr style="border:none; border-top:1px solid #eee; margin:20px 0;">
+        </div>
 
+        <div class="ui-section">
         <h3 style="margin-bottom:14px;">文章列表布局</h3>
         <div class="form-group">
             <label>一行显示几篇文章（1-6）</label>
@@ -352,8 +354,9 @@ if ($currentTheme):
             </select>
         </div>
 
-        <hr style="border:none; border-top:1px solid #eee; margin:20px 0;">
+        </div>
 
+        <div class="ui-section">
         <h3 style="margin-bottom:14px;">底栏版权 DIY</h3>
         <div class="form-group">
             <label class="checkbox">
@@ -379,6 +382,7 @@ if ($currentTheme):
                 <?php endforeach; ?>
             </select>
             <div class="hint" style="margin-top:4px;">选择一个已创建的菜单，将显示在底栏中。</div>
+        </div>
         </div>
 
         <button type="submit" class="btn btn-primary">保存设置</button>

@@ -36,6 +36,14 @@ if (is_array($savedNotify)) {
     }
 }
 
+// 安全设置默认值
+$securityDefaults = ['idle_logout_enabled' => 0, 'idle_minutes' => 30, 'login_notify' => 1];
+$securitySettings = $securityDefaults;
+$savedSec = json_decode((string)($user['security_settings'] ?? ''), true);
+if (is_array($savedSec)) {
+    $securitySettings = array_merge($securityDefaults, $savedSec);
+}
+
 // 登录设备列表
 $sessions = [];
 try {
@@ -142,6 +150,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'mark_all_read') {
             Database::execute('UPDATE user_notifications SET is_read = 1 WHERE user_id = ?', [(int)$user['id']]);
             flash('success', '已全部标记为已读。');
+        } elseif ($action === 'save_security') {
+            $values = [
+                'idle_logout_enabled' => !empty($_POST['idle_logout_enabled']) ? 1 : 0,
+                'idle_minutes'        => max(5, min(1440, (int)($_POST['idle_minutes'] ?? 30))),
+                'login_notify'        => !empty($_POST['login_notify']) ? 1 : 0,
+            ];
+            User::update((int)$user['id'], ['security_settings' => json_encode($values, JSON_UNESCAPED_UNICODE)]);
+            $fresh = User::find((int)$user['id']);
+            if ($fresh) {
+                $_SESSION['user']['security_settings'] = $fresh['security_settings'] ?? null;
+            }
+            flash('success', '安全设置已保存。');
         }
     }
     redirect('admin/index.php?page=profile');
@@ -173,6 +193,7 @@ ob_start();
         <button type="button" class="theme-tab" data-panel="panel-notify" onclick="wp_switch_profile_tab(this)">通知设置</button>
         <button type="button" class="theme-tab" data-panel="panel-devices" onclick="wp_switch_profile_tab(this)">登录设备</button>
         <button type="button" class="theme-tab" data-panel="panel-feed" onclick="wp_switch_profile_tab(this)">通知<?php if ($unreadCount > 0): ?><span class="tab-badge"><?php echo $unreadCount; ?></span><?php endif; ?></button>
+        <button type="button" class="theme-tab" data-panel="panel-security" onclick="wp_switch_profile_tab(this)">安全</button>
     </div>
 
     <!-- 个人信息 -->
@@ -273,6 +294,45 @@ ob_start();
         <?php else: ?>
             <div class="empty"><p>暂无通知。</p></div>
         <?php endif; ?>
+    </div>
+
+    <!-- 安全 -->
+    <div class="profile-panel" id="panel-security" style="display:none;">
+        <form method="post" action="">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="action" value="save_security">
+            <p class="hint" style="margin-bottom:12px;">管理账号安全相关选项，修改后立即生效。</p>
+            <div class="notify-list">
+                <label class="notify-row">
+                    <span class="notify-label">
+                        无操作自动退出
+                        <span class="hint" style="display:block; font-weight:normal; margin-top:2px;">
+                            开启后，连续
+                            <input type="number" name="idle_minutes" value="<?php echo (int)$securitySettings['idle_minutes']; ?>" min="5" max="1440" style="width:64px; height:28px; display:inline-block; padding:0 8px; border-radius:2px; border:1px solid #d9d9d9; vertical-align:middle;">
+                            分钟没有任何操作，将自动退出登录。
+                        </span>
+                    </span>
+                    <span class="switch">
+                        <input type="checkbox" name="idle_logout_enabled" value="1" <?php echo !empty($securitySettings['idle_logout_enabled']) ? 'checked' : ''; ?>>
+                        <span class="switch-track"></span>
+                    </span>
+                </label>
+                <label class="notify-row">
+                    <span class="notify-label">
+                        异地登录提醒
+                        <span class="hint" style="display:block; font-weight:normal; margin-top:2px;">检测到新 IP 登录时，在「通知」中推送一条安全提醒。</span>
+                    </span>
+                    <span class="switch">
+                        <input type="checkbox" name="login_notify" value="1" <?php echo !empty($securitySettings['login_notify']) ? 'checked' : ''; ?>>
+                        <span class="switch-track"></span>
+                    </span>
+                </label>
+            </div>
+            <div style="margin-top:16px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary">保存安全设置</button>
+                <button type="button" class="btn btn-secondary" onclick="wp_open_edit_profile()">修改密码</button>
+            </div>
+        </form>
     </div>
 </div>
 

@@ -510,13 +510,18 @@ $isNew = $post === null;
                     </div>
                 </div>
                 <span class="hint" id="cover-file-name" style="margin-left:0;"></span>
-                <?php if (!empty($post['cover'])): ?>
-                    <div class="hint" style="margin-top:8px;">
-                        <img src="<?php echo url($post['cover']); ?>" id="publish-cover-preview" style="max-width:160px; border-radius:6px; border:1px solid #e5e5e5;">
+                <div class="media-preview-wrap" id="media-wrap-cover" style="margin-top:8px;<?php echo empty($post['cover']) ? 'display:none;' : ''; ?>">
+                    <img src="<?php echo !empty($post['cover']) ? e(url($post['cover'])) : ''; ?>" id="publish-cover-preview" style="max-width:160px; border-radius:2px; border:1px solid #e5e5e5; display:block;<?php echo empty($post['cover']) ? 'display:none;' : ''; ?>">
+                    <button type="button" class="media-dots-btn" onclick="wp_toggle_media_menu(event,'cover')" title="更多操作" aria-label="更多操作">
+                        <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"></path></svg>
+                    </button>
+                    <div class="media-dots-menu" id="media-menu-cover" style="display:none;">
+                        <button type="button" onclick="wp_media_upload_cover()">上传</button>
+                        <button type="button" onclick="wp_open_attachment_library('cover')">从附件库选择</button>
+                        <button type="button" onclick="wp_media_link('cover')">图床链接</button>
+                        <button type="button" class="danger" onclick="wp_clear_cover()">删除</button>
                     </div>
-                <?php else: ?>
-                    <div class="hint" style="margin-top:8px;"><img id="publish-cover-preview" style="display:none; max-width:160px; border-radius:6px; border:1px solid #e5e5e5;"></div>
-                <?php endif; ?>
+                </div>
             </div>
             <div class="form-group">
                 <label>评论</label>

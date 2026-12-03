@@ -288,6 +288,7 @@ a:hover { color: var(--primary-hover); }
 .btn-submit {
     background: var(--primary); color: #fff; border: none; padding: 8px 20px;
     border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;
+    min-height: 38px;
 }
 .btn-submit:hover { background: var(--primary-hover); }
 

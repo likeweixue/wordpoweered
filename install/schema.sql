@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `avatar` VARCHAR(255) NOT NULL DEFAULT '',
   `bio` TEXT NULL,
   `notify_settings` TEXT NULL,
+  `security_settings` TEXT NULL,
   `created_at` DATETIME NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_username` (`username`)

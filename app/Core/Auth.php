@@ -29,14 +29,15 @@ class Auth
     public static function login(array $user): void
     {
         $_SESSION['user'] = [
-            'id'         => (int)$user['id'],
-            'username'   => $user['username'],
-            'nickname'   => $user['nickname'] ?? $user['username'],
-            'email'      => $user['email'] ?? '',
-            'role'       => $user['role'] ?? 'subscriber',
-            'avatar'     => $user['avatar'] ?? '',
-            'bio'        => $user['bio'] ?? '',
-            'created_at' => $user['created_at'] ?? '',
+            'id'                => (int)$user['id'],
+            'username'          => $user['username'],
+            'nickname'          => $user['nickname'] ?? $user['username'],
+            'email'             => $user['email'] ?? '',
+            'role'              => $user['role'] ?? 'subscriber',
+            'avatar'            => $user['avatar'] ?? '',
+            'bio'               => $user['bio'] ?? '',
+            'created_at'        => $user['created_at'] ?? '',
+            'security_settings' => $user['security_settings'] ?? null,
         ];
         session_regenerate_id(true);
         self::registerSession((int)$user['id']);
@@ -66,22 +67,26 @@ class Auth
                 return;
             }
             $ip = self::clientIp();
-            // 若与上一次登录的 IP 不同，生成一条异地登录通知
-            $prev = Database::fetch(
-                'SELECT ip, user_agent FROM user_sessions WHERE user_id = ? AND session_id <> ? ORDER BY last_seen_at DESC LIMIT 1',
-                [$userId, $sid]
-            );
-            if ($prev && !empty($prev['ip']) && $prev['ip'] !== $ip && $ip !== '') {
-                $ua = mb_substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255);
-                Database::insert(
-                    'INSERT INTO user_notifications (user_id, type, title, content, is_read, created_at) VALUES (?, ?, ?, ?, 0, NOW())',
-                    [
-                        $userId,
-                        'security',
-                        '检测到新的登录',
-                        '新 IP：' . $ip . ' · 上次登录 IP：' . $prev['ip'] . ' · 设备：' . $ua,
-                    ]
+            // 异地登录通知（可在「安全」中关闭）
+            $sec = json_decode((string)($_SESSION['user']['security_settings'] ?? ''), true);
+            $loginNotify = is_array($sec) ? (int)($sec['login_notify'] ?? 1) : 1;
+            if ($loginNotify !== 0) {
+                $prev = Database::fetch(
+                    'SELECT ip, user_agent FROM user_sessions WHERE user_id = ? AND session_id <> ? ORDER BY last_seen_at DESC LIMIT 1',
+                    [$userId, $sid]
                 );
+                if ($prev && !empty($prev['ip']) && $prev['ip'] !== $ip && $ip !== '') {
+                    $ua = mb_substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255);
+                    Database::insert(
+                        'INSERT INTO user_notifications (user_id, type, title, content, is_read, created_at) VALUES (?, ?, ?, ?, 0, NOW())',
+                        [
+                            $userId,
+                            'security',
+                            '检测到新的登录',
+                            '新 IP：' . $ip . ' · 上次登录 IP：' . $prev['ip'] . ' · 设备：' . $ua,
+                        ]
+                    );
+                }
             }
             Database::execute('DELETE FROM user_sessions WHERE session_id = ?', [$sid]);
             Database::insert(
@@ -115,7 +120,7 @@ class Auth
             if ($sid === '') {
                 return true;
             }
-            $row = Database::fetch('SELECT id, revoked FROM user_sessions WHERE session_id = ? LIMIT 1', [$sid]);
+            $row = Database::fetch('SELECT id, revoked, last_seen_at FROM user_sessions WHERE session_id = ? LIMIT 1', [$sid]);
             if ($row === null) {
                 // 兼容旧会话：首次访问时补写记录
                 self::registerSession((int)($_SESSION['user']['id'] ?? 0));
@@ -125,6 +130,21 @@ class Auth
                 unset($_SESSION['user']);
                 $valid = false;
                 return false;
+            }
+            // 空闲超时自动退出：超过设定分钟数无操作则撤销会话
+            $sec = json_decode((string)($_SESSION['user']['security_settings'] ?? ''), true);
+            if (is_array($sec) && !empty($sec['idle_logout_enabled'])) {
+                $idleMinutes = (int)($sec['idle_minutes'] ?? 30);
+                if ($idleMinutes > 0 && !empty($row['last_seen_at'])) {
+                    $last = strtotime((string)$row['last_seen_at']);
+                    if ($last !== false && (time() - $last) > $idleMinutes * 60) {
+                        Database::execute('UPDATE user_sessions SET revoked = 1 WHERE id = ?', [(int)$row['id']]);
+                        \flash('error', '因长时间未操作，已自动退出登录，请重新登录。');
+                        unset($_SESSION['user']);
+                        $valid = false;
+                        return false;
+                    }
+                }
             }
             Database::execute('UPDATE user_sessions SET last_seen_at = NOW() WHERE id = ?', [(int)$row['id']]);
         } catch (\Throwable $e) {

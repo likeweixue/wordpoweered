@@ -20,6 +20,7 @@ if (Auth::check()) {
 }
 
 $error = '';
+$flashes = flash();
 // 个性化：登录背景与 Logo
 $loginBg = (string)setting('admin_login_bg', '');
 $loginLogo = (string)setting('admin_login_logo', '');
@@ -78,6 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <p>管理后台登录</p>
     </div>
     <?php if ($error): ?><div class="error"><?php echo e($error); ?></div><?php endif; ?>
+    <?php if (!empty($flashes['error'])): foreach ($flashes['error'] as $m): ?><div class="error"><?php echo e($m); ?></div><?php endforeach; endif; ?>
+    <?php if (!empty($flashes['success'])): foreach ($flashes['success'] as $m): ?><div class="error" style="background:#f0fdf4;border-color:#bbf7d0;color:#166534;"><?php echo e($m); ?></div><?php endforeach; endif; ?>
     <form method="post" action="">
         <?php echo csrf_field(); ?>
         <div class="field">
