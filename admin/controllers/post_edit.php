@@ -282,7 +282,7 @@ if (!isset($editorModeLabels[$initialEditorMode])) {
         <div class="editor-body-wrap">
             <div class="toolbar">
                 <button type="button" class="insert-toggle" onclick="wp_toggle_insert_panel()" title="插入">
-                    <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5z"/></svg>
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6V4z"/></svg>
                 </button>
                 <span class="toolbar-divider"></span>
                 <button type="button" onclick="wp_exec('bold')" title="加粗"><strong>B</strong></button>

@@ -1968,14 +1968,20 @@ function wp_close_edit_profile() {
 }
 
 // ===== 统一上传组件（上传/附件库/链接） =====
+function wp_close_all_upload_panels(except) {
+    document.querySelectorAll('.upload-panel').forEach(function (panel) {
+        if (panel !== except) panel.style.display = 'none';
+    });
+}
 function wp_toggle_upload_panel(name) {
     var panel = document.getElementById('upload-panel-' + name);
-    if (panel) {
-        var showing = panel.style.display === 'block';
-        panel.style.display = showing ? 'none' : 'block';
-    }
+    if (!panel) return;
+    var showing = panel.style.display !== 'none';
+    wp_close_all_upload_panels(panel);
+    panel.style.display = showing ? 'none' : 'flex';
 }
 function wp_show_link_input(name) {
+    wp_close_all_upload_panels();
     var row = document.getElementById('upload-link-row-' + name);
     if (row) {
         row.style.display = 'flex';
@@ -1983,6 +1989,12 @@ function wp_show_link_input(name) {
         if (input) input.focus();
     }
 }
+document.addEventListener('click', function (e) {
+    if (!e.target.closest('.media-field')) wp_close_all_upload_panels();
+});
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') wp_close_all_upload_panels();
+});
 // ===== 附件库选择器（picker 模式）：打开 media 页新窗口，点选后回传 URL =====
 function wp_open_media_picker(callback) {
     window._wp_media_picker_cb = callback;
@@ -2026,6 +2038,7 @@ function wp_pick_attachment(url) {
 
 function wp_open_attachment_library(name) {
     // 打开附件库选择器，点选图片后回填
+    wp_close_all_upload_panels();
     wp_open_media_picker(function (url) {
         if (name === 'cover') {
             var urlInput = document.getElementById('cover-url-input');
@@ -2058,6 +2071,7 @@ function wp_apply_media_url(name, hiddenId, previewId, url) {
 
 // 通用媒体选择：本地文件预览
 function wp_media_file_change(name, hiddenId, previewId) {
+    wp_close_all_upload_panels();
     var input = document.getElementById('media-file-' + name);
     var file = input && input.files ? input.files[0] : null;
     if (!file) return;

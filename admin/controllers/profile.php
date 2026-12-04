@@ -113,7 +113,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $nickname = trim($_POST['nickname'] ?? '');
             $email = trim($_POST['email'] ?? '');
             $bio = trim($_POST['bio'] ?? '');
-            $avatar = trim($_POST['avatar'] ?? '');
+            $avatar = wp_media_value('avatar', (string)($user['avatar'] ?? ''), 'avatars');
+            if ($avatar !== '') {
+                $avatar = url($avatar);
+            }
 
             if ($nickname === '') {
                 flash('error', '显示名称不能为空。');
@@ -264,7 +267,7 @@ ob_start();
 <div class="card">
     <div class="profile-head">
         <?php if (!empty($user['avatar'])): ?>
-            <img src="<?php echo e($user['avatar']); ?>" class="profile-avatar" alt="<?php echo e($user['nickname']); ?>">
+            <img src="<?php echo e(url((string)$user['avatar'])); ?>" class="profile-avatar" alt="<?php echo e($user['nickname']); ?>">
         <?php else: ?>
             <span class="profile-avatar profile-avatar-text"><?php echo e(mb_substr($user['nickname'] ?? 'U', 0, 1)); ?></span>
         <?php endif; ?>
@@ -700,7 +703,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <span class="card-title">编辑资料</span>
             <button type="button" class="modal-close" onclick="wp_close_edit_profile()">×</button>
         </div>
-        <form method="post" action="">
+        <form method="post" action="" enctype="multipart/form-data">
             <div class="modal-body">
                 <?php echo csrf_field(); ?>
                 <input type="hidden" name="action" value="update_profile">
@@ -713,8 +716,10 @@ document.addEventListener('DOMContentLoaded', function () {
                     <input type="email" name="email" value="<?php echo e($user['email']); ?>">
                 </div>
                 <div class="form-group">
-                    <label>头像地址（URL，留空用昵称首字）</label>
-                    <input type="text" name="avatar" value="<?php echo e($user['avatar']); ?>" placeholder="https://...">
+                    <label>头像（留空用昵称首字）</label>
+                    <?php $avatarValue = !empty($user['avatar']) ? url((string)$user['avatar']) : ''; ?>
+                    <input type="hidden" name="avatar" id="avatar-input" value="<?php echo e($avatarValue); ?>">
+                    <?php echo wp_media_field('avatar', $avatarValue, '选择头像'); ?>
                 </div>
                 <div class="form-group">
                     <label>简介</label>

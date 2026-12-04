@@ -581,7 +581,7 @@ input.editor-title-input::placeholder { color: #c0c0c0; }
 /* ===== 插入面板（加号二级工具栏） ===== */
 .toolbar .insert-toggle {
     display: flex; align-items: center; justify-content: center;
-    width: 32px; height: 32px; border-radius: 50%;
+    width: 28px; height: 28px; border-radius: 50%;
     border: none; background: #22c55e; cursor: pointer;
     color: #fff; font-size: 16px;
 }
@@ -831,15 +831,18 @@ button.theme-tab { border: none; background: none; font-family: inherit; line-he
 }
 .upload-zone-text { font-size: 13px; }
 .upload-panel {
-    margin-top: 8px; border: 1px solid var(--cf-border); border-radius: 4px;
-    padding: 6px; background: #fff; display: flex; gap: 4px; flex-wrap: wrap;
+    position: absolute; top: calc(100% + 6px); left: 0; z-index: 90;
+    min-width: 148px; margin-top: 0; border: 1px solid var(--cf-border); border-radius: 2px;
+    padding: 6px; background: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.12);
+    flex-direction: column; gap: 2px;
 }
-.upload-option {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 8px 14px; border: 1px solid var(--cf-border); border-radius: 4px;
-    background: #fff; font-size: 13px; cursor: pointer; color: var(--cf-text);
+.upload-panel .upload-option {
+    display: flex; align-items: center; gap: 6px; width: 100%; margin: 0;
+    padding: 9px 12px; border: none; border-radius: 2px;
+    background: #fff; font-size: 13px; font-weight: 400; cursor: pointer; color: var(--cf-text);
+    text-align: left;
 }
-.upload-option:hover { background: #f5f5f5; }
+.upload-panel .upload-option:hover { background: #f5f5f5; }
 .upload-option-icon { font-size: 14px; color: var(--cf-text-muted); flex-shrink: 0; }
 .upload-link-row { display: flex; gap: 6px; width: 100%; margin-top: 6px; align-items: center; }
 .upload-link-row input {
