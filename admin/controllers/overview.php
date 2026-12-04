@@ -47,7 +47,7 @@ ob_start();
         <div class="hint" style="margin-bottom:8px;">本项目基于 MIT 许可证开源。</div>
         <pre class="license-text">MIT License
 
-Copyright (c) 2026 Wordpowered
+Copyright (c) 2026 machnagsheng
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -64,7 +64,7 @@ $topbarAction = '<button type="button" class="btn btn-sm btn-primary" onclick="w
 
 ob_start();
 ?>
-<div class="card">
+<div class="card theme-list-card">
     <div class="card-header"><span class="card-title">已安装的插件（<?php echo count($plugins); ?>）</span></div>
     <?php if ($plugins): ?>
     <div class="theme-list">

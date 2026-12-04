@@ -260,6 +260,7 @@ try {
 
 ob_start();
 ?>
+<?php if (!$isStoreView): ?>
 <div class="card">
     <div class="profile-head">
         <?php if (!empty($user['avatar'])): ?>
@@ -277,6 +278,7 @@ ob_start();
         <button type="button" class="btn btn-sm btn-primary" onclick="wp_open_edit_profile()">编辑资料</button>
     </div>
 </div>
+<?php endif; ?>
 
 <div class="card">
     <div class="theme-tabs profile-tabs">

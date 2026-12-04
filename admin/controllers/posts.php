@@ -103,7 +103,7 @@ ob_start();
                         <option value="<?php echo $t['id']; ?>" <?php echo $filterTag === (int)$t['id'] ? 'selected' : ''; ?>><?php echo e($t['name']); ?></option>
                     <?php endforeach; ?>
                 </select>
-                <?php if (Auth::isAdmin()): ?>
+                <?php if (Auth::isAdmin() && !$selfMode): ?>
                 <select name="author" class="search-input-sm" style="width:auto;" onchange="this.form.submit()">
                     <option value="0">全部用户</option>
                     <?php foreach ($allUsers as $u): ?>

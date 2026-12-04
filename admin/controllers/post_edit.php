@@ -243,6 +243,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 ob_start();
 $isNew = $post === null;
+$editorModeLabels = ['rich' => '富文本', 'markdown' => 'Markdown', 'bbcode' => 'BBCode', 'yitext' => '易文本'];
+$initialContentType = (string)($post['content_type'] ?? 'html');
+$initialEditorMode = $initialContentType === 'html' ? 'rich' : $initialContentType;
+if (!isset($editorModeLabels[$initialEditorMode])) {
+    $initialEditorMode = 'rich';
+    $initialContentType = 'html';
+}
 ?>
 <div class="post-editor-layout">
     <form method="post" action="" enctype="multipart/form-data" id="post-form">
@@ -250,7 +257,7 @@ $isNew = $post === null;
         <input type="hidden" name="id" value="<?php echo $id; ?>">
         <input type="hidden" name="status" id="post-status" value="<?php echo e($post['status'] ?? 'draft'); ?>">
         <input type="hidden" name="content" id="post-content">
-        <input type="hidden" name="content_type" id="post-content-type" value="<?php echo e($post['content_type'] ?? 'html'); ?>">
+        <input type="hidden" name="content_type" id="post-content-type" value="<?php echo e($initialContentType); ?>">
         <input type="hidden" name="slug" id="post-slug" value="<?php echo e($post['slug'] ?? ''); ?>">
         <input type="hidden" name="excerpt" id="post-excerpt" value="<?php echo e($post['excerpt'] ?? ''); ?>">
         <input type="hidden" name="category_id" id="post-category" value="<?php echo e($post['category_id'] ?? 0); ?>">
@@ -296,7 +303,7 @@ $isNew = $post === null;
                 <button type="button" onclick="wp_exec('justifyRight')" title="居右">
                     <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 5h18v2H3V5zm6 4h12v2H9V9zm-6 4h18v2H3v-2zm6 4h12v2H9v-2z"/></svg>
                 </button>
-                <button type="button" onclick="wp_open_code_panel()" title="代码块">&lt;/&gt;</button>
+                <button type="button" onclick="wp_open_code_panel()" title="代码块">代码块</button>
                 <button type="button" onclick="wp_insert_collapse()" title="折叠">折叠</button>
                 <button type="button" onclick="wp_exec('formatBlock','<blockquote>')" title="引用">引用</button>
                 <button type="button" class="heading-toggle" onclick="wp_toggle_heading_panel()" title="标题">标题</button>
@@ -318,13 +325,7 @@ $isNew = $post === null;
 
                 <span class="toolbar-spacer"></span>
 
-                <button type="button" class="preview-toggle" id="preview-toggle" onclick="wp_toggle_preview()" title="实时预览">
-                    <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 4C6 4 1.5 8 1.5 12S6 20 12 20s10.5-4 10.5-8S18 4 12 4zm0 13a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
-                </button>
-                <button type="button" class="editor-tab active" data-mode="rich" onclick="wp_switch_editor('rich')">富文本</button>
-                <button type="button" class="editor-tab" data-mode="markdown" onclick="wp_switch_editor('markdown')">Markdown</button>
-                <button type="button" class="editor-tab" data-mode="bbcode" onclick="wp_switch_editor('bbcode')">BBCode</button>
-                <button type="button" class="editor-tab" data-mode="yitext" onclick="wp_switch_editor('yitext')">易文本</button>
+                <button type="button" class="preview-toggle" id="preview-toggle" onclick="wp_toggle_preview()" title="实时预览">预览</button>
                 <button type="button" class="outline-toggle" onclick="wp_toggle_outline()" title="侧边栏大纲">
                     <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 5h13v2H3V5zm0 6h13v2H3v-2zm0 6h8v2H3v-2zm15 0h3v2h-3v-2zm0-6h3v2h-3v-2zm0-6h3v2h-3V5z"/></svg>
                 </button>
@@ -378,12 +379,12 @@ $isNew = $post === null;
             </div>
 
             <!-- 富文本模式 -->
-            <div class="editor-pane active" data-mode="rich">
+            <div class="editor-pane <?php echo $initialEditorMode === 'rich' ? 'active' : ''; ?>" data-mode="rich">
                 <div id="rich-editor" class="rich-editor" contenteditable="true" data-placeholder="开始写作..."><?php echo $post['content'] ?? ''; ?></div>
             </div>
 
             <!-- 源码模式（markdown / bbcode / yitext 共用） -->
-            <div class="editor-pane" data-mode="source">
+            <div class="editor-pane <?php echo $initialEditorMode !== 'rich' ? 'active' : ''; ?>" data-mode="source">
                 <div class="source-split" id="source-split">
                     <textarea id="source-editor" class="source-editor" placeholder="开始写作..."><?php echo e($post['content'] ?? ''); ?></textarea>
                     <div class="source-preview" id="source-preview"></div>
@@ -555,8 +556,18 @@ $isNew = $post === null;
 <?php
 $content = ob_get_clean();
 
-// 顶栏按钮：保存草稿 + 发布
-$topbarAction = '<a href="' . url('admin/index.php?page=posts' . $selfSuffix) . '" class="btn btn-sm btn-secondary">返回</a>'
+// 顶栏按钮：编辑器模式 + 返回 + 保存草稿 + 发布
+$editorModeAction = '<div class="editor-mode-switch">'
+    . '<button type="button" class="btn btn-sm btn-secondary editor-mode-current" onclick="wp_toggle_editor_mode_panel(event)">'
+    . '<span id="editor-mode-current-label">' . e($editorModeLabels[$initialEditorMode]) . '</span><span aria-hidden="true">▾</span></button>'
+    . '<div class="editor-mode-menu" id="editor-mode-menu" style="display:none;">';
+foreach ($editorModeLabels as $mode => $label) {
+    $editorModeAction .= '<button type="button" class="editor-tab ' . ($initialEditorMode === $mode ? 'active' : '') . '"'
+        . ' data-mode="' . e($mode) . '" onclick="wp_choose_editor_mode(\'' . e($mode) . '\')">' . e($label) . '</button>';
+}
+$editorModeAction .= '</div></div>';
+$topbarAction = $editorModeAction
+    . '<a href="' . url('admin/index.php?page=posts' . $selfSuffix) . '" class="btn btn-sm btn-secondary">返回</a>'
     . '<button type="button" class="btn btn-sm btn-secondary" onclick="wp_save_draft()">保存草稿</button>'
     . '<button type="button" class="btn btn-sm btn-primary" onclick="wp_open_publish()">发布</button>';
 

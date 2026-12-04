@@ -8,6 +8,11 @@ $colorHeader = setting('theme_' . $themeSlug . '_color_header', '#ffffff');
 $colorFooter = setting('theme_' . $themeSlug . '_color_footer', '#ffffff');
 $colorBg = setting('theme_' . $themeSlug . '_color_bg', '#f7f8fa');
 $grayMode = setting('theme_' . $themeSlug . '_gray_mode', '0') === '1';
+$noticeBannerEnabled = setting('notice_banner_enabled', '0') === '1';
+$noticeBannerContent = trim((string)setting('notice_banner_content', ''));
+$noticeBannerBg = (string)setting('notice_banner_bg', '#1c1c1e');
+$noticeBannerLink = trim((string)setting('notice_banner_link', ''));
+$noticeBannerLink = preg_match('#^(https?://|/)#i', $noticeBannerLink) ? $noticeBannerLink : '';
 ?>
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -35,6 +40,17 @@ $grayMode = setting('theme_' . $themeSlug . '_gray_mode', '0') === '1';
 </style>
 </head>
 <body>
+<?php if ($noticeBannerEnabled && $noticeBannerContent !== ''): ?>
+<div class="site-notice-banner" style="background:<?php echo e($noticeBannerBg); ?>;">
+    <div class="container">
+        <?php if ($noticeBannerLink !== ''): ?>
+            <a href="<?php echo e($noticeBannerLink); ?>"><?php echo e($noticeBannerContent); ?></a>
+        <?php else: ?>
+            <span><?php echo e($noticeBannerContent); ?></span>
+        <?php endif; ?>
+    </div>
+</div>
+<?php endif; ?>
 <?php if (empty($GLOBALS['wp_suppress_chrome'])): ?>
 <?php include __DIR__ . '/parts/topbar.php'; ?>
 <?php endif; ?>

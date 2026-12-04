@@ -139,22 +139,28 @@ function wp_open_delivery_modal(btn) {
 var wp_current_mode = 'rich';
 
 // 编辑器切换
+function wp_update_editor_mode_label(mode) {
+    var labels = { rich: '富文本', markdown: 'Markdown', bbcode: 'BBCode', yitext: '易文本' };
+    var label = document.getElementById('editor-mode-current-label');
+    if (label && labels[mode]) label.textContent = labels[mode];
+}
+
 function wp_switch_editor(mode) {
+    if (['rich', 'markdown', 'bbcode', 'yitext'].indexOf(mode) === -1) return;
+    var previousMode = wp_current_mode;
     wp_current_mode = mode;
     document.querySelectorAll('.editor-tab').forEach(function (t) {
         t.classList.toggle('active', t.dataset.mode === mode);
     });
 
-    // 同步当前内容到目标编辑器
-    if (mode === 'rich') {
-        // 从 source 同步到 rich
+    // 仅在富文本与源码模式之间切换时同步内容，源码模式互切保留当前编辑内容
+    if (mode === 'rich' && previousMode !== 'rich') {
         var src = document.getElementById('source-editor');
         var rich = document.getElementById('rich-editor');
         if (src && rich && src.value !== rich.innerHTML) {
             rich.innerHTML = src.value;
         }
-    } else {
-        // 从 rich 同步到 source（首次切换到源码模式时）
+    } else if (mode !== 'rich' && previousMode === 'rich') {
         var rich2 = document.getElementById('rich-editor');
         var src2 = document.getElementById('source-editor');
         if (rich2 && src2) {
@@ -163,24 +169,37 @@ function wp_switch_editor(mode) {
         }
     }
 
-    // 切换 pane 显示
     document.querySelectorAll('.editor-pane').forEach(function (p) {
-        if (mode === 'rich') {
-            p.classList.toggle('active', p.dataset.mode === 'rich');
-        } else {
-            p.classList.toggle('active', p.dataset.mode === 'source');
-        }
+        p.classList.toggle('active', mode === 'rich' ? p.dataset.mode === 'rich' : p.dataset.mode === 'source');
     });
 
-    // 更新 content_type
     var ct = document.getElementById('post-content-type');
-    if (ct) {
-        ct.value = mode === 'rich' ? 'html' : mode;
-    }
-
-    // 刷新预览
+    if (ct) ct.value = mode === 'rich' ? 'html' : mode;
+    wp_update_editor_mode_label(mode);
     wp_refresh_preview();
 }
+
+function wp_toggle_editor_mode_panel(event) {
+    if (event) event.stopPropagation();
+    var menu = document.getElementById('editor-mode-menu');
+    if (menu) menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+}
+
+function wp_choose_editor_mode(mode) {
+    wp_switch_editor(mode);
+    var menu = document.getElementById('editor-mode-menu');
+    if (menu) menu.style.display = 'none';
+}
+
+document.addEventListener('click', function (e) {
+    var menu = document.getElementById('editor-mode-menu');
+    if (menu && !e.target.closest('.editor-mode-switch')) menu.style.display = 'none';
+});
+document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var menu = document.getElementById('editor-mode-menu');
+    if (menu) menu.style.display = 'none';
+});
 
 // 预览分屏切换
 function wp_toggle_preview() {
@@ -1109,6 +1128,14 @@ document.addEventListener('mousedown', function (e) {
 document.addEventListener('DOMContentLoaded', function () {
     wp_bind_tag_create();
     wp_init_custom_selects();
+    var contentType = document.getElementById('post-content-type');
+    if (contentType) {
+        var initialMode = contentType.value === 'html' ? 'rich' : contentType.value;
+        if (['rich', 'markdown', 'bbcode', 'yitext'].indexOf(initialMode) !== -1) {
+            wp_current_mode = initialMode;
+            wp_update_editor_mode_label(initialMode);
+        }
+    }
     var rich = document.getElementById('rich-editor');
     if (rich) {
         ['mouseup', 'keyup', 'input'].forEach(function (eventName) {

@@ -105,37 +105,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'install' && !empty($_FILES['theme_zip'])) {
             $file = $_FILES['theme_zip'];
-            if ($file['error'] === UPLOAD_ERR_OK && str_ends_with(strtolower($file['name']), '.zip')) {
-                $zip = new ZipArchive();
-                if ($zip->open($file['tmp_name']) === true) {
-                    // 解压到临时目录，找到主题根目录
-                    $tmpDir = sys_get_temp_dir() . '/wp_theme_' . uniqid();
-                    mkdir($tmpDir, 0755, true);
-                    $zip->extractTo($tmpDir);
-                    $zip->close();
-
-                    // 查找 theme.json 所在目录
-                    $themeRoot = find_theme_root($tmpDir);
-                    if ($themeRoot !== null) {
-                        $slug = basename($themeRoot);
-                        $dest = WP_THEMES . '/' . $slug;
-                        if (is_dir($dest)) {
-                            flash('error', '主题「' . $slug . '」已存在。');
-                        } else {
-                            rename($themeRoot, $dest);
-                            flash('success', '主题安装成功：' . $slug);
-                        }
-                    } else {
-                        flash('error', '压缩包内未找到 theme.json，请确认是有效的主题包。');
-                    }
-                    // 清理临时目录
-                    @array_map('unlink', glob("$tmpDir/*.*") ?: []);
-                    @rmdir($tmpDir);
-                } else {
-                    flash('error', '无法解压 zip 文件。');
+            try {
+                if ($file['error'] !== UPLOAD_ERR_OK || !str_ends_with(strtolower($file['name']), '.zip')) {
+                    throw new RuntimeException('请上传有效的 .zip 主题压缩包。');
                 }
-            } else {
-                flash('error', '请上传有效的 .zip 主题压缩包。');
+                install_theme_zip($file['tmp_name']);
+            } catch (RuntimeException $e) {
+                flash('error', $e->getMessage());
+            }
+            redirect('admin/index.php?page=theme');
+        }
+
+        if ($action === 'install_github') {
+            $tmpZip = null;
+            try {
+                $tmpZip = download_github_theme(trim((string)($_POST['theme_github'] ?? '')));
+                install_theme_zip($tmpZip);
+            } catch (RuntimeException $e) {
+                flash('error', $e->getMessage());
+            } finally {
+                if ($tmpZip !== null && is_file($tmpZip)) {
+                    @unlink($tmpZip);
+                }
             }
             redirect('admin/index.php?page=theme');
         }
@@ -160,6 +151,152 @@ function find_theme_root(string $dir): ?string
         }
     }
     return null;
+}
+
+/** 从 ZIP 文件安装主题，本地与 GitHub 安装共用 */
+function install_theme_zip(string $zipPath): void
+{
+    $zip = new ZipArchive();
+    if ($zip->open($zipPath) !== true) {
+        throw new RuntimeException('无法解压 zip 文件。');
+    }
+    $tmpDir = sys_get_temp_dir() . '/wp_theme_' . uniqid();
+    if (!mkdir($tmpDir, 0755, true) && !is_dir($tmpDir)) {
+        $zip->close();
+        throw new RuntimeException('无法创建主题临时目录。');
+    }
+
+    try {
+        if (!$zip->extractTo($tmpDir)) {
+            $zip->close();
+            throw new RuntimeException('无法解压 zip 文件。');
+        }
+        $zip->close();
+
+        $themeRoot = find_theme_root($tmpDir);
+        if ($themeRoot === null) {
+            throw new RuntimeException('压缩包内未找到 theme.json，请确认是有效的主题包。');
+        }
+        $slug = basename($themeRoot);
+        if (!preg_match('/^[A-Za-z0-9_-]+$/', $slug)) {
+            throw new RuntimeException('主题目录名称无效，仅支持字母、数字、下划线与短横线。');
+        }
+        $dest = WP_THEMES . '/' . $slug;
+        if (is_dir($dest)) {
+            throw new RuntimeException('主题「' . $slug . '」已存在。');
+        }
+        if (!rename($themeRoot, $dest)) {
+            throw new RuntimeException('主题安装失败，请检查 themes 目录写入权限。');
+        }
+        flash('success', '主题安装成功：' . $slug);
+    } finally {
+        remove_theme_temp_dir($tmpDir);
+    }
+}
+
+function remove_theme_temp_dir(string $dir): void
+{
+    if (!is_dir($dir)) {
+        return;
+    }
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($iterator as $item) {
+        $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+    }
+    @rmdir($dir);
+}
+
+/** 下载 GitHub 仓库默认分支的 ZIP，返回临时文件路径 */
+function download_github_theme(string $repoUrl): string
+{
+    $parts = parse_url($repoUrl);
+    $host = strtolower((string)($parts['host'] ?? ''));
+    $segments = array_values(array_filter(explode('/', (string)($parts['path'] ?? '')), 'strlen'));
+    if (($parts['scheme'] ?? '') !== 'https' || !in_array($host, ['github.com', 'www.github.com'], true) || count($segments) !== 2) {
+        throw new RuntimeException('请输入有效的 GitHub 仓库地址，例如 https://github.com/owner/theme');
+    }
+    $owner = rawurldecode($segments[0]);
+    $repo = preg_replace('/\.git$/i', '', rawurldecode($segments[1]));
+    if (!preg_match('/^[A-Za-z0-9_.-]+$/', $owner) || !preg_match('/^[A-Za-z0-9_.-]+$/', $repo)) {
+        throw new RuntimeException('GitHub 仓库地址无效。');
+    }
+
+    // 优先读取仓库默认分支；API 不可用时回退尝试 main / master
+    $defaultBranch = '';
+    try {
+        $api = theme_http_get('https://api.github.com/repos/' . rawurlencode($owner) . '/' . rawurlencode($repo));
+        if ($api['status'] === 200) {
+            $info = json_decode($api['body'], true);
+            $candidate = (string)($info['default_branch'] ?? '');
+            if (preg_match('#^[A-Za-z0-9._/-]+$#', $candidate) && !str_contains($candidate, '..')) {
+                $defaultBranch = $candidate;
+            }
+        }
+    } catch (RuntimeException $e) {
+        $defaultBranch = '';
+    }
+
+    foreach (array_unique(array_filter([$defaultBranch, 'main', 'master'])) as $branch) {
+        $branchPath = implode('/', array_map('rawurlencode', explode('/', $branch)));
+        $zipUrl = 'https://codeload.github.com/' . rawurlencode($owner) . '/' . rawurlencode($repo) . '/zip/refs/heads/' . $branchPath;
+        $tmpZip = tempnam(sys_get_temp_dir(), 'wp_github_');
+        if ($tmpZip === false) {
+            throw new RuntimeException('无法创建下载临时文件。');
+        }
+        $response = theme_http_get($zipUrl, $tmpZip);
+        $size = is_file($tmpZip) ? filesize($tmpZip) : 0;
+        if ($response['status'] === 200 && $size > 0 && $size <= 50 * 1024 * 1024) {
+            return $tmpZip;
+        }
+        @unlink($tmpZip);
+        if ($size > 50 * 1024 * 1024) {
+            throw new RuntimeException('主题压缩包不能超过 50MB。');
+        }
+    }
+    throw new RuntimeException('GitHub 主题下载失败，请检查仓库地址、网络连接或仓库访问权限。');
+}
+
+/** 请求固定 GitHub / codeload 地址，可写入文件或返回正文 */
+function theme_http_get(string $url, ?string $destination = null): array
+{
+    if (!function_exists('curl_init')) {
+        throw new RuntimeException('服务器未启用 cURL，无法从 GitHub 安装主题。');
+    }
+    $handle = curl_init($url);
+    $file = null;
+    $options = [
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT => 60,
+        CURLOPT_USERAGENT => 'Wordpowered-Theme-Installer',
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+    ];
+    if ($destination !== null) {
+        $file = fopen($destination, 'wb');
+        if ($file === false) {
+            curl_close($handle);
+            throw new RuntimeException('无法写入下载临时文件。');
+        }
+        $options[CURLOPT_FILE] = $file;
+    } else {
+        $options[CURLOPT_RETURNTRANSFER] = true;
+    }
+    curl_setopt_array($handle, $options);
+    $result = curl_exec($handle);
+    $status = (int)curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
+    $failed = $result === false;
+    curl_close($handle);
+    if (is_resource($file)) {
+        fclose($file);
+    }
+    if ($failed) {
+        throw new RuntimeException('连接 GitHub 失败，请检查服务器网络。');
+    }
+    return ['status' => $status, 'body' => $destination === null ? (string)$result : ''];
 }
 
 // 主题详情页
@@ -326,7 +463,7 @@ if ($currentTheme):
 else:
 ?>
 <!-- 主题列表 -->
-<div class="card">
+<div class="card theme-list-card">
     <div class="card-header"><span class="card-title">已安装的主题</span></div>
     <div class="theme-list">
         <?php foreach ($themes as $t): ?>
@@ -369,14 +506,26 @@ else:
                 <?php echo csrf_field(); ?>
                 <input type="hidden" name="action" value="install">
                 <div class="form-group">
-                    <label>主题压缩包（.zip）</label>
+                    <label>本地 ZIP 安装</label>
                     <input type="file" name="theme_zip" accept=".zip" required>
                 </div>
                 <p class="hint">主题包需包含 <code>theme.json</code> 配置文件。</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" onclick="wp_close_install_theme()">取消</button>
-                <button type="submit" class="btn btn-primary">安装</button>
+                <button type="submit" class="btn btn-primary">上传并安装</button>
+            </div>
+        </form>
+        <form method="post" action="">
+            <div class="modal-body" style="border-top:1px solid var(--cf-border);">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="action" value="install_github">
+                <div class="form-group">
+                    <label>GitHub 仓库安装</label>
+                    <input type="url" name="theme_github" placeholder="https://github.com/owner/theme" required>
+                </div>
+                <p class="hint">自动下载仓库默认分支的 ZIP 压缩包，仓库内需包含主题及 <code>theme.json</code>。</p>
+                <button type="submit" class="btn btn-primary">从 GitHub 安装</button>
             </div>
         </form>
     </div>

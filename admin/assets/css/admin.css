@@ -161,6 +161,8 @@ body.editor-zen .post-editor-layout { min-height: calc(100vh - 60px); }
     overflow: hidden;
 }
 .card-header .btn { border-radius: 2px; }
+/* 筛选下拉需要覆盖表格，不被卡片表头裁剪或压在表头下方 */
+.card-header:has(.wp-select) { overflow: visible; position: relative; z-index: 20; }
 .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .card-title { font-size: 16px; font-weight: 700; }
 
@@ -290,9 +292,29 @@ textarea { resize: vertical; min-height: 120px; }
 .theme-ui-form > .btn-primary { margin-top: 6px; }
 .checkbox { display: flex; align-items: center; gap: 8px; }
 .checkbox input { width: auto; }
-/* 通用开关行：左侧文字 + 右侧 switch，整行可点击 */
-.switch-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; cursor: pointer; font-size: 14px; }
-.switch-field .switch-field-label { color: var(--cf-text); }
+/* 通用开关行：文字与开关垂直居中，所有开关右缘对齐 */
+.form-group label.switch-field,
+.switch-field {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%; min-height: 32px; margin: 0; padding: 5px 0;
+    cursor: pointer; font-size: 14px; line-height: 22px;
+}
+.switch-field .switch-field-label { display: block; color: var(--cf-text); line-height: 22px; }
+.switch-field .switch { align-self: center; margin: 0; }
+
+/* 文件选择按钮统一为黑底白字 */
+input[type="file"] {
+    width: 100%; padding: 5px; border: 1px solid var(--cf-border); border-radius: 2px;
+    background: #fff; color: var(--cf-text); font-family: inherit; font-size: 13px;
+}
+input[type="file"]::file-selector-button {
+    margin-right: 12px; padding: 7px 14px; border: none; border-radius: 2px;
+    background: #1c1c1e; color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+}
+input[type="file"]::-webkit-file-upload-button {
+    margin-right: 12px; padding: 7px 14px; border: none; border-radius: 2px;
+    background: #1c1c1e; color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+}
 /* 颜色选择器：去除边框，仅显示一个长方形色块 */
 input[type="color"] {
     -webkit-appearance: none; appearance: none;
@@ -415,12 +437,29 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 2px; }
     font-weight: 600;
 }
 
+/* 顶栏编辑器模式选择 */
+.editor-mode-switch { position: relative; }
+.editor-mode-current { min-width: 96px; justify-content: space-between; }
+.editor-mode-menu {
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: 1200;
+    min-width: 140px; padding: 6px; background: #fff;
+    border: 1px solid var(--cf-border); border-radius: 2px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.12);
+}
+.editor-mode-menu .editor-tab {
+    display: flex; width: 100%; padding: 9px 12px; border: none; border-radius: 2px;
+    background: transparent; color: var(--cf-text); font-size: 13px; text-align: left;
+}
+.editor-mode-menu .editor-tab:hover { background: #f5f5f5; }
+.editor-mode-menu .editor-tab.active { background: #1c1c1e; color: #fff; font-weight: 600; }
+
 /* 侧边栏大纲按钮 */
 .outline-toggle {
     display: flex; align-items: center; justify-content: center;
-    width: 32px; height: 32px; border-radius: 6px;
-    border: 1px solid transparent; background: none; cursor: pointer;
+    width: 32px; height: 32px; border-radius: 2px;
+    border: 1px solid transparent; background: #fff; cursor: pointer;
     color: var(--cf-text-muted); margin-left: 4px;
+    position: sticky; right: 0; z-index: 6; box-shadow: -10px 0 10px #fff;
 }
 .outline-toggle:hover { background: #f3f4f6; color: var(--cf-text); }
 
@@ -540,13 +579,13 @@ input.editor-title-input::placeholder { color: #c0c0c0; }
 .search-btn-sm { height: 30px; padding: 0 14px; white-space: nowrap; }
 
 /* ===== 插入面板（加号二级工具栏） ===== */
-.insert-toggle {
+.toolbar .insert-toggle {
     display: flex; align-items: center; justify-content: center;
-    width: 30px; height: 30px; border-radius: 6px;
-    border: 1px solid var(--cf-border); background: none; cursor: pointer;
-    color: var(--cf-text); font-size: 16px;
+    width: 32px; height: 32px; border-radius: 50%;
+    border: none; background: #22c55e; cursor: pointer;
+    color: #fff; font-size: 16px;
 }
-.insert-toggle:hover { background: #f3f4f6; }
+.toolbar .insert-toggle:hover { background: #16a34a; color: #fff; }
 .toolbar-divider { width: 1px; height: 20px; background: var(--cf-border); margin: 0 6px; }
 
 .insert-panel {
@@ -565,7 +604,7 @@ input.editor-title-input::placeholder { color: #c0c0c0; }
 /* ===== 预览分屏 ===== */
 .preview-toggle {
     display: flex; align-items: center; justify-content: center;
-    width: 30px; height: 30px; border-radius: 6px;
+    width: auto; min-width: 44px; height: 30px; padding: 0 10px; border-radius: 2px;
     border: 1px solid transparent; background: none; cursor: pointer;
     color: var(--cf-text-muted);
 }
@@ -633,15 +672,18 @@ input.editor-title-input::placeholder { color: #c0c0c0; }
 .media-ph__actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 
 /* ===== 主题管理 ===== */
-.theme-list { display: flex; flex-direction: column; gap: 10px; }
+.theme-list-card { padding: 0; border: none; box-shadow: none; }
+.theme-list-card .card-header { margin: 0; border-radius: 2px 2px 0 0; }
+.theme-list { display: flex; flex-direction: column; gap: 0; }
 .theme-row {
     display: flex; align-items: center; gap: 12px;
-    padding: 8px; border: 1px solid var(--cf-border); border-radius: 4px;
-    cursor: pointer; transition: border-color .12s, background .12s;
+    padding: 12px 16px; border: none; border-bottom: 1px solid var(--cf-border); border-radius: 0;
+    cursor: pointer; transition: background .12s;
 }
-.theme-row:hover { border-color: #d0d0d0; background: #fcfcfc; }
+.theme-row:last-child { border-bottom: none; }
+.theme-row:hover { background: #fcfcfc; }
 .theme-thumb {
-    width: 140px; height: 60px; flex-shrink: 0; border-radius: 4px;
+    width: 140px; height: 60px; flex-shrink: 0; border-radius: 2px;
     background: #1c1c1e;
     display: flex; align-items: center; justify-content: center;
     color: #fff; font-size: 15px; font-weight: 700; padding: 0 10px; text-align: center;

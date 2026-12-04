@@ -72,3 +72,39 @@ function toggleDarkMode() {
 
     start();
 })();
+
+// 前台代码块：右上角复制
+(function () {
+    document.querySelectorAll('.single-content pre').forEach(function (pre) {
+        if (pre.querySelector('.code-copy-btn')) return;
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'code-copy-btn';
+        button.textContent = '复制';
+        button.setAttribute('aria-label', '复制代码');
+        button.addEventListener('click', function () {
+            var code = pre.querySelector('code');
+            var text = (code || pre).textContent || '';
+            function done() {
+                button.textContent = '已复制';
+                setTimeout(function () { button.textContent = '复制'; }, 1500);
+            }
+            function fallback() {
+                var textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try { document.execCommand('copy'); done(); } catch (e) { button.textContent = '复制失败'; }
+                textarea.remove();
+            }
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(done).catch(fallback);
+            } else {
+                fallback();
+            }
+        });
+        pre.appendChild(button);
+    });
+})();

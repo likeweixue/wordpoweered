@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\Page;
 use App\Core\Csrf;
 use App\Core\Upload;
+use App\Core\Database;
 
 $pageTitle = '系统设置';
 
@@ -119,6 +120,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'code_head_content' => (string)($_POST['code_head_content'] ?? ''),
                 'code_footer' => (string)($_POST['code_footer'] ?? ''),
             ]);
+        } elseif ($tab === 'notice') {
+            if (($_POST['notice_action'] ?? '') === 'broadcast') {
+                $noticeTitle = mb_substr(trim((string)($_POST['notice_title'] ?? '')), 0, 200) ?: '系统通知';
+                $noticeContent = trim((string)($_POST['notice_content'] ?? ''));
+                if ($noticeContent === '') {
+                    flash('error', '请填写通知内容。');
+                    redirect('admin/index.php?page=settings&tab=notice');
+                }
+                $users = Database::fetchAll('SELECT id FROM users');
+                $stmt = Database::getInstance()->prepare(
+                    'INSERT INTO user_notifications (user_id, type, title, content, is_read, created_at) VALUES (?, ?, ?, ?, 0, NOW())'
+                );
+                foreach ($users as $noticeUser) {
+                    $stmt->execute([(int)$noticeUser['id'], 'system', $noticeTitle, $noticeContent]);
+                }
+                flash('success', '站内通知已发送给 ' . count($users) . ' 位注册用户。');
+                redirect('admin/index.php?page=settings&tab=notice');
+            }
+            $bannerBg = (string)($_POST['notice_banner_bg'] ?? '#1c1c1e');
+            Setting::save([
+                'notice_banner_enabled' => isset($_POST['notice_banner_enabled']) ? '1' : '0',
+                'notice_banner_content' => trim((string)($_POST['notice_banner_content'] ?? '')),
+                'notice_banner_bg' => preg_match('/^#[0-9a-fA-F]{6}$/', $bannerBg) ? $bannerBg : '#1c1c1e',
+                'notice_banner_link' => trim((string)($_POST['notice_banner_link'] ?? '')),
+            ]);
         } elseif ($tab === 'personal') {
             $data = [];
             foreach (['admin_login_bg', 'admin_login_logo', 'admin_logo'] as $name) {
@@ -149,6 +175,7 @@ $tabs = [
     'comments' => '评论设置',
     'code' => '代码注入',
     'personal' => '个性化',
+    'notice' => '通知',
 ];
 
 ob_start();
@@ -446,6 +473,55 @@ ob_start();
             <div class="hint" style="margin-top:4px;">显示在后台左上角品牌处，留空使用默认标识。</div>
         </div>
         <button type="submit" class="btn btn-primary">保存个性化设置</button>
+    </form>
+    <?php elseif ($tab === 'notice'): ?>
+    <!-- 通知：前台横幅与全站站内通知 -->
+    <form method="post" action="">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="tab" value="notice">
+        <h3 style="margin:0 0 14px;">前台通知横幅</h3>
+        <div class="form-group">
+            <label class="switch-field">
+                <span class="switch-field-label">在前台顶部显示通知横幅</span>
+                <span class="switch">
+                    <input type="checkbox" name="notice_banner_enabled" value="1" <?php echo setting('notice_banner_enabled', '0') === '1' ? 'checked' : ''; ?>>
+                    <span class="switch-track"></span>
+                </span>
+            </label>
+        </div>
+        <div class="form-group">
+            <label>横幅背景色</label>
+            <input type="color" name="notice_banner_bg" value="<?php echo e(setting('notice_banner_bg', '#1c1c1e')); ?>">
+        </div>
+        <div class="form-group">
+            <label>横幅内容</label>
+            <input type="text" name="notice_banner_content" value="<?php echo e(setting('notice_banner_content', '')); ?>" placeholder="例如：本站将于今晚进行例行维护">
+        </div>
+        <div class="form-group">
+            <label>通知跳转链接（可选）</label>
+            <input type="text" name="notice_banner_link" value="<?php echo e(setting('notice_banner_link', '')); ?>" placeholder="https://... 或 /article/...">
+            <div class="hint">填写后，点击横幅即可跳转。</div>
+        </div>
+        <button type="submit" class="btn btn-primary">保存横幅设置</button>
+    </form>
+
+    <hr style="border:none; border-top:1px solid var(--cf-border); margin:26px 0;">
+
+    <form method="post" action="" onsubmit="return wp_confirm('确定将这条通知发送给全部注册用户吗？')">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="tab" value="notice">
+        <input type="hidden" name="notice_action" value="broadcast">
+        <h3 style="margin:0 0 14px;">发送站内通知</h3>
+        <p class="hint" style="margin-bottom:14px;">通知将发送到所有注册用户个人中心的「通知」面板。</p>
+        <div class="form-group">
+            <label>通知标题</label>
+            <input type="text" name="notice_title" value="系统通知" maxlength="200" required>
+        </div>
+        <div class="form-group">
+            <label>通知内容</label>
+            <textarea name="notice_content" rows="5" placeholder="输入要发送给全部注册用户的内容" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">发送给全部注册用户</button>
     </form>
     <?php else: ?>
     <!-- 站点设置 -->
