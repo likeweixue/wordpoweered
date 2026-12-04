@@ -51,6 +51,7 @@ $adminNav = [
         'store_orders' => ['订单', 'cart'],
         'store_users'  => ['用户', 'people'],
         'promotions'   => ['促销', 'gift'],
+        'aftersales'   => ['售后服务', 'comment'],
     ],
     '外观' => [
         'theme' => ['主题', 'palette'],
@@ -87,7 +88,7 @@ if ($role === 'author') {
 
 // editor / admin：内容、外观、系统全部权限
 if ($isAdmin) {
-    foreach (['says', 'categories', 'tags', 'pages', 'page_edit', 'comments', 'media', 'theme', 'menus', 'settings', 'overview', 'store', 'products', 'store_orders', 'store_users', 'promotions'] as $p) {
+    foreach (['says', 'categories', 'tags', 'pages', 'page_edit', 'comments', 'media', 'theme', 'menus', 'settings', 'overview', 'store', 'products', 'store_orders', 'store_users', 'promotions', 'aftersales'] as $p) {
         $allowedPages[$p] = true;
     }
 }
@@ -102,8 +103,8 @@ if (Auth::isSuperAdmin()) {
 $roleNavMap = [
     'subscriber' => ['profile', 'dashboard', 'posts', 'says'],
     'author'     => ['profile', 'dashboard', 'posts', 'says', 'media', 'comments'],
-    'editor'     => ['profile', 'dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'overview', 'store', 'products', 'store_orders', 'store_users', 'promotions'],
-    'admin'      => ['profile', 'dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'plugins', 'users', 'backup', 'overview', 'store', 'products', 'store_orders', 'store_users', 'promotions'],
+    'editor'     => ['profile', 'dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'overview', 'store', 'products', 'store_orders', 'store_users', 'promotions', 'aftersales'],
+    'admin'      => ['profile', 'dashboard', 'posts', 'says', 'categories', 'tags', 'pages', 'comments', 'media', 'theme', 'menus', 'settings', 'plugins', 'users', 'backup', 'overview', 'store', 'products', 'store_orders', 'store_users', 'promotions', 'aftersales'],
 ];
 $visiblePages = $roleNavMap[$role] ?? ['profile', 'dashboard', 'posts'];
 

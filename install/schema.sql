@@ -317,4 +317,20 @@ CREATE TABLE IF NOT EXISTS `store_coupons` (
   UNIQUE KEY `uk_code` (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 售后工单
+CREATE TABLE IF NOT EXISTS `store_aftersales` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_id` INT UNSIGNED NOT NULL DEFAULT 0,
+  `order_no` VARCHAR(120) NOT NULL DEFAULT '',
+  `user_id` INT UNSIGNED NOT NULL,
+  `product_title` VARCHAR(255) NOT NULL DEFAULT '',
+  `content` TEXT NULL,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'pending',
+  `created_at` DATETIME NOT NULL,
+  `updated_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_user` (`user_id`),
+  KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;

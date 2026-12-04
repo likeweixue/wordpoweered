@@ -83,7 +83,7 @@ function admin_icon(string $name): string
                     <?php
                     // 个人中心态下，仪表盘/文章链接加 self=1（只看自己的数据）
                     $link = 'admin/index.php?page=' . $key;
-                    if (!empty($selfMode) && in_array($key, ['dashboard', 'posts'], true)) {
+                    if (!empty($selfMode) && in_array($key, ['dashboard', 'posts', 'says'], true)) {
                         $link .= '&self=1';
                     }
                     ?>

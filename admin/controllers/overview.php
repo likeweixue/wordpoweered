@@ -10,7 +10,10 @@ $pageTitle = '概述';
 ob_start();
 ?>
 <div class="card">
-    <div class="card-header"><span class="card-title">关于系统</span></div>
+    <div class="card-header">
+        <span class="card-title">关于系统</span>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="wp_toggle_panel('license-panel')">许可证</button>
+    </div>
     <table class="data-table">
         <tbody>
             <tr><td style="width:140px;">系统名称</td><td>Wordpowered</td></tr>
@@ -32,8 +35,36 @@ ob_start();
                     <span class="badge badge-gray">麻昌生</span>
                 </td>
             </tr>
+            <tr>
+                <td>关于</td>
+                <td>我希望每个普通的人都可以简单的创建自己的网站</td>
+            </tr>
         </tbody>
     </table>
+    <div id="license-panel" style="display:none; margin-top:16px;">
+        <div class="hint" style="margin-bottom:8px;">本项目基于 MIT 许可证开源。</div>
+        <pre class="license-text">MIT License
+
+Copyright (c) 2026 Wordpowered
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+    </div>
 </div>
 <?php
 $content = ob_get_clean();

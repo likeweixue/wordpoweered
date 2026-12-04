@@ -292,3 +292,32 @@ if (!function_exists('wp_media_value')) {
         return trim($_POST[$name] ?? $current);
     }
 }
+
+if (!function_exists('wp_admin_search')) {
+    /**
+     * 后台搜索框：默认收起为放大镜图标，点击展开为输入框
+     *
+     * @param string $page        当前后台页面 key（如 posts）
+     * @param array  $hidden      需要随表单提交的隐藏字段
+     * @param string $placeholder 输入框占位文字
+     * @param string $value       当前搜索关键词（有值时默认展开）
+     */
+    function wp_admin_search(string $page, array $hidden = [], string $placeholder = '搜索…', string $value = ''): string
+    {
+        ob_start();
+        ?>
+        <form class="wp-search<?php echo $value !== '' ? ' open' : ''; ?>" method="get" action="<?php echo url('admin/index.php'); ?>">
+            <input type="hidden" name="page" value="<?php echo e($page); ?>">
+            <?php foreach ($hidden as $key => $val): ?>
+                <input type="hidden" name="<?php echo e((string)$key); ?>" value="<?php echo e((string)$val); ?>">
+            <?php endforeach; ?>
+            <button type="button" class="wp-search-toggle" onclick="wp_toggle_search(this)" title="搜索" aria-label="搜索">
+                <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 5 1.5-1.5-5-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+            </button>
+            <input type="text" name="search" class="wp-search-input" placeholder="<?php echo e($placeholder); ?>" value="<?php echo e($value); ?>" autocomplete="off"
+                   onkeydown="if(event.key==='Escape'){this.closest('.wp-search').classList.remove('open');this.blur();}">
+        </form>
+        <?php
+        return (string)ob_get_clean();
+    }
+}

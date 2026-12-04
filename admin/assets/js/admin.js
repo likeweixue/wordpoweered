@@ -48,6 +48,28 @@ function wp_switch_profile_tab(tabEl) {
     });
 }
 
+// 后台搜索：放大镜展开 / 收起
+function wp_toggle_search(btn) {
+    var form = btn.closest('.wp-search');
+    if (!form) { return; }
+    var input = form.querySelector('.wp-search-input');
+    if (form.classList.toggle('open') && input) {
+        input.focus();
+    }
+}
+
+// 通用面板显隐（写说说、创建备份等）
+function wp_toggle_panel(id) {
+    var el = document.getElementById(id);
+    if (!el) { return; }
+    var hidden = el.style.display === 'none';
+    el.style.display = hidden ? '' : 'none';
+    if (hidden) {
+        var focusable = el.querySelector('textarea, input[type="text"]');
+        if (focusable) { focusable.focus(); }
+    }
+}
+
 // 当前语法模式（rich / markdown / bbcode / yitext）
 var wp_current_mode = 'rich';
 

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\StoreOrder;
 use App\Models\StoreAddress;
 use App\Models\StoreCoupon;
+use App\Models\StoreAftersale;
 
 $pageTitle = '我的';
 
@@ -182,6 +183,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'delete_address') {
             StoreAddress::delete((int)($_POST['id'] ?? 0), (int)$user['id']);
             flash('success', '收货地址已删除。');
+        } elseif ($action === 'add_aftersale') {
+            $orderId = (int)($_POST['order_id'] ?? 0);
+            $content = trim((string)($_POST['content'] ?? ''));
+            $order = $orderId > 0 ? StoreOrder::find($orderId) : null;
+            if ($content === '') {
+                flash('error', '请描述遇到的问题。');
+            } elseif (!$order || (int)$order['user_id'] !== (int)$user['id']) {
+                flash('error', '请选择要申请售后的订单。');
+            } else {
+                StoreAftersale::create([
+                    'order_id'      => $orderId,
+                    'order_no'      => $order['order_no'],
+                    'user_id'       => (int)$user['id'],
+                    'product_title' => $order['product_title'],
+                    'content'       => mb_substr($content, 0, 1000),
+                ]);
+                flash('success', '售后工单已提交，请等待处理。');
+            }
         }
     }
     redirect('admin/index.php?page=profile');
@@ -190,10 +209,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // 买家中心数据
 $myOrders = [];
 $myAddresses = [];
+$myTickets = [];
 $availableCoupons = [];
 try {
     $myOrders = StoreOrder::paginate(1, 50, 'all', ['user_id' => (int)$user['id']])['items'];
     $myAddresses = StoreAddress::byUser((int)$user['id']);
+    $myTickets = StoreAftersale::byUser((int)$user['id']);
     foreach (StoreCoupon::all() as $cp) {
         $expired = !empty($cp['expires_at']) && strtotime((string)$cp['expires_at']) < time();
         $soldOut = (int)$cp['total'] > 0 && (int)$cp['used'] >= (int)$cp['total'];
@@ -235,6 +256,7 @@ ob_start();
         <button type="button" class="theme-tab" data-panel="panel-orders" onclick="wp_switch_profile_tab(this)">订单</button>
         <button type="button" class="theme-tab" data-panel="panel-coupons" onclick="wp_switch_profile_tab(this)">优惠券</button>
         <button type="button" class="theme-tab" data-panel="panel-addresses" onclick="wp_switch_profile_tab(this)">地址</button>
+        <button type="button" class="theme-tab" data-panel="panel-aftersales" onclick="wp_switch_profile_tab(this)">售后</button>
     </div>
 
     <!-- 个人信息 -->
@@ -381,7 +403,7 @@ ob_start();
         <?php if ($myOrders): ?>
         <div class="table-wrap">
             <table class="data-table">
-                <thead><tr><th>订单号</th><th>商品</th><th>金额</th><th>状态</th><th>下单时间</th></tr></thead>
+                <thead><tr><th>订单号</th><th>商品</th><th>金额</th><th>状态</th><th>下单时间</th><th>操作</th></tr></thead>
                 <tbody>
                 <?php foreach ($myOrders as $o): ?>
                     <tr>
@@ -390,12 +412,12 @@ ob_start();
                         <td>¥<?php echo number_format((float)$o['amount'], 2); ?></td>
                         <td><span class="badge <?php echo $o['status'] === 'completed' ? 'badge-green' : ($o['status'] === 'cancelled' ? 'badge-gray' : 'badge-orange'); ?>"><?php echo e(StoreOrder::label($o['status'])); ?></span></td>
                         <td><?php echo e($o['created_at']); ?></td>
+                        <td><a href="<?php echo url('store/order/' . rawurlencode($o['order_no'])); ?>" target="_blank" class="btn btn-sm btn-secondary">查看详情</a></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
-        <div class="hint" style="margin-top:10px;">需要填写交易单号或查看发货内容？请打开<a href="<?php echo url('store'); ?>" target="_blank">商店</a>中的对应订单。</div>
         <?php else: ?>
             <div class="empty"><p>还没有订单。</p></div>
         <?php endif; ?>
@@ -469,9 +491,49 @@ ob_start();
             <button type="submit" class="btn btn-primary">添加地址</button>
         </form>
     </div>
-</div>
 
-<!-- 编辑资料弹窗 -->
+    <!-- 售后 -->
+    <div class="profile-panel" id="panel-aftersales" style="display:none;">
+        <?php if ($myTickets): ?>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>订单号</th><th>商品</th><th>问题描述</th><th>状态</th><th>提交时间</th></tr></thead>
+                <tbody>
+                <?php foreach ($myTickets as $t): ?>
+                    <tr>
+                        <td><code><?php echo e($t['order_no']); ?></code></td>
+                        <td><?php echo e($t['product_title']); ?></td>
+                        <td style="max-width:320px; white-space:pre-wrap;"><?php echo e($t['content']); ?></td>
+                        <td><span class="badge <?php echo StoreAftersale::STATUS_BADGES[$t['status']] ?? 'badge-gray'; ?>"><?php echo e(StoreAftersale::label($t['status'])); ?></span></td>
+                        <td><?php echo e($t['created_at']); ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php else: ?>
+            <div class="empty"><p>还没有售后工单。</p></div>
+        <?php endif; ?>
+        <form method="post" action="" style="margin-top:18px;">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="action" value="add_aftersale">
+            <div class="form-group">
+                <label>选择订单</label>
+                <select name="order_id" required>
+                    <option value="0">请选择订单</option>
+                    <?php foreach ($myOrders as $o): ?>
+                        <option value="<?php echo (int)$o['id']; ?>"><?php echo e($o['order_no'] . ' · ' . $o['product_title']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>问题描述</label>
+                <textarea name="content" rows="4" placeholder="请描述遇到的问题，例如：发货内容无法查看、需要更换绑定信息等" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">提交售后申请</button>
+        </form>
+    </div>
+</div>
 <div class="modal-overlay" id="edit-profile-modal" style="display:none;">
     <div class="modal" style="width:480px;">
         <div class="modal-header">

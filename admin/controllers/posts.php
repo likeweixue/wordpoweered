@@ -81,17 +81,10 @@ ob_start();
 ?>
 <div class="card">
     <div class="card-header">
-        <div style="display:flex; gap:8px; align-items:center; flex-wrap:nowrap; overflow:hidden; min-width:0;">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:nowrap; overflow:visible; min-width:0;">
             <a href="<?php echo url('admin/index.php?page=posts' . $selfSuffix); ?>" class="btn btn-sm <?php echo $status === 'all' ? 'btn-primary' : 'btn-secondary'; ?>">全部</a>
             <a href="<?php echo url('admin/index.php?page=posts&status=published' . $selfSuffix); ?>" class="btn btn-sm <?php echo $status === 'published' ? 'btn-primary' : 'btn-secondary'; ?>">已发布</a>
             <a href="<?php echo url('admin/index.php?page=posts&status=draft' . $selfSuffix); ?>" class="btn btn-sm <?php echo $status === 'draft' ? 'btn-primary' : 'btn-secondary'; ?>">草稿</a>
-            <form method="get" action="<?php echo url('admin/index.php'); ?>" style="display:flex; gap:6px; margin-left:8px; align-items:center;">
-                <input type="hidden" name="page" value="posts">
-                <input type="hidden" name="status" value="<?php echo e($status); ?>">
-                <?php if ($selfMode): ?><input type="hidden" name="self" value="1"><?php endif; ?>
-                <input type="text" name="search" value="<?php echo e($search); ?>" placeholder="搜索标题或内容..." class="search-input-sm">
-                <button type="submit" class="btn btn-sm btn-secondary search-btn-sm">搜索</button>
-            </form>
             <span style="flex:1;"></span>
             <!-- 筛选器 -->
             <form method="get" action="<?php echo url('admin/index.php'); ?>" style="display:flex; gap:6px; align-items:center;">
@@ -124,6 +117,13 @@ ob_start();
                     <option value="draft" <?php echo $filterVisibility === 'draft' ? 'selected' : ''; ?>>私密</option>
                 </select>
             </form>
+            <?php
+            $searchHidden = ['status' => $status];
+            if ($selfMode) {
+                $searchHidden['self'] = 1;
+            }
+            echo wp_admin_search('posts', $searchHidden, '搜索标题或内容...', $search);
+            ?>
         </div>
     </div>
 

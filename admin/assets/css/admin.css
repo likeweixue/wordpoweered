@@ -1149,3 +1149,41 @@ button.theme-tab { border: none; background: none; font-family: inherit; line-he
 .coupon-info { min-width: 0; }
 .coupon-code { font-size: 13px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, monospace; }
 .coupon-meta { font-size: 12px; color: #999; margin-top: 2px; }
+
+/* ===== 后台搜索：放大镜展开 ===== */
+.wp-search {
+    display: flex; align-items: center; gap: 2px;
+    margin-left: auto; flex-shrink: 0;
+}
+.wp-search-toggle {
+    width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+    border: none; background: none; color: var(--cf-text-muted); cursor: pointer; border-radius: 4px;
+}
+.wp-search-toggle:hover { background: #ebebeb; color: var(--cf-text); }
+.wp-search-input {
+    width: 0; min-width: 0; padding: 0; border: none; background: transparent;
+    font-size: 13px; color: var(--cf-text); outline: none; opacity: 0;
+    border-bottom: 1px solid transparent; height: 24px;
+    transition: width .22s ease, opacity .18s ease;
+}
+.wp-search.open .wp-search-input {
+    width: 180px; opacity: 1; padding: 0 4px 2px; border-bottom-color: #d5d5d5;
+}
+.wp-search.open .wp-search-input:focus { border-bottom-color: var(--cf-primary); }
+.theme-tabs .wp-search { padding-right: 6px; }
+.filter-bar .wp-search { margin-left: auto; }
+
+/* ===== 促销：折扣与优惠券同面板左右分栏 ===== */
+.promo-grid { display: grid; grid-template-columns: minmax(260px, 320px) 1fr; gap: 24px; align-items: start; }
+.promo-title { font-size: 15px; font-weight: 700; margin-bottom: 14px; }
+@media (max-width: 900px) {
+    .promo-grid { grid-template-columns: 1fr; }
+}
+
+/* ===== 概述：许可证内容 ===== */
+.license-text {
+    max-height: 320px; overflow: auto; margin: 0;
+    padding: 14px 16px; background: #fafafa; border: 1px solid var(--cf-border); border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.7; color: #444;
+    white-space: pre-wrap; word-break: break-word;
+}

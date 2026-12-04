@@ -10,6 +10,8 @@ use App\Core\Database;
 
 $pageTitle = '备份';
 
+$topbarAction = '<button type="button" class="btn btn-sm btn-primary" onclick="wp_toggle_panel(\'backup-create\')">备份数据</button>';
+
 $backupDir = WP_ROOT . '/backups';
 if (!is_dir($backupDir)) {
     mkdir($backupDir, 0755, true);
@@ -100,7 +102,7 @@ usort($backups, fn($a, $b) => $b['time'] <=> $a['time']);
 
 ob_start();
 ?>
-<div class="card">
+<div class="card" id="backup-create" style="display:none;">
     <div class="card-header"><span class="card-title">创建备份</span></div>
     <p style="color:#888; margin-bottom:16px;">点击下方按钮将当前数据库完整导出为 SQL 文件，保存到 <code>backups/</code> 目录。</p>
     <form method="post" action="">

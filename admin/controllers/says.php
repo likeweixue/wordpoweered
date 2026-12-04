@@ -10,8 +10,12 @@ use App\Core\Auth;
 use App\Core\Csrf;
 
 $pageTitle = '说说';
-$isAdminUser = Auth::isAdmin();
+$selfOnly = !empty($_GET['self']);
+$isAdminUser = Auth::isAdmin() && !$selfOnly;
 $currentUserId = (int)Auth::id();
+$selfSuffix = $selfOnly ? '&self=1' : '';
+
+$topbarAction = '<button type="button" class="btn btn-sm btn-primary" onclick="wp_toggle_panel(\'say-compose\')">+ 写说说</button>';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!Csrf::verify($_POST['_token'] ?? '')) {
@@ -35,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
-    redirect('admin/index.php?page=says&user=' . urlencode((string)($_POST['filter_user'] ?? '')));
+    redirect('admin/index.php?page=says' . $selfSuffix . '&user=' . urlencode((string)($_POST['filter_user'] ?? '')));
 }
 
 $pageNum = max(1, (int)($_GET['p'] ?? 1));
@@ -58,7 +62,7 @@ $sayAuthors = $isAdminUser ? Say::authors() : [];
 
 ob_start();
 ?>
-<div class="card">
+<div class="card" id="say-compose" style="display:none;">
     <div class="card-header"><span class="card-title">发布说说</span></div>
     <form method="post" action="">
         <?php echo csrf_field(); ?>
@@ -114,7 +118,7 @@ ob_start();
             <?php if ($i === $pageNum): ?>
                 <span class="current"><?php echo $i; ?></span>
             <?php else: ?>
-                <a href="<?php echo url('admin/index.php?page=says&p=' . $i . ($filterUsername ? '&user=' . urlencode($filterUsername) : '')); ?>"><?php echo $i; ?></a>
+                <a href="<?php echo url('admin/index.php?page=says&p=' . $i . $selfSuffix . ($filterUsername ? '&user=' . urlencode($filterUsername) : '')); ?>"><?php echo $i; ?></a>
             <?php endif; ?>
         <?php endfor; ?>
     </div>

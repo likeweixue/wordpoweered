@@ -83,6 +83,7 @@ ob_start();
         <?php foreach (StoreOrder::GROUPS as $key => $label): ?>
             <a href="<?php echo url('admin/index.php?page=store_orders&group=' . $key); ?>" class="theme-tab <?php echo $group === $key ? 'active' : ''; ?>"><?php echo e($label); ?><span class="tab-badge"><?php echo $counts[$key]; ?></span></a>
         <?php endforeach; ?>
+        <?php echo wp_admin_search('store_orders', ['group' => $group], '搜索订单号 / 商品 / 交易单号', $search); ?>
     </div>
 
     <?php if ($focusOrder): ?>
@@ -129,14 +130,6 @@ ob_start();
             </div>
         </div>
     <?php else: ?>
-        <div class="filter-bar">
-            <form method="get" action="<?php echo url('admin/index.php'); ?>" style="display:flex; gap:6px; align-items:center;">
-                <input type="hidden" name="page" value="store_orders">
-                <input type="hidden" name="group" value="<?php echo e($group); ?>">
-                <input type="text" name="search" value="<?php echo e($search); ?>" placeholder="搜索订单号 / 商品 / 交易单号" class="search-input-sm">
-                <button type="submit" class="btn btn-sm btn-secondary search-btn-sm">搜索</button>
-            </form>
-        </div>
         <?php if ($orders): ?>
         <div class="table-wrap">
             <table class="data-table">

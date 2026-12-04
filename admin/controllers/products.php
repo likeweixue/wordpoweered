@@ -131,6 +131,9 @@ ob_start();
         <?php foreach ($tabs as $key => $label): ?>
             <a href="<?php echo url('admin/index.php?page=products&tab=' . $key); ?>" class="theme-tab <?php echo $tab === $key ? 'active' : ''; ?>"><?php echo e($label); ?></a>
         <?php endforeach; ?>
+        <?php if ($tab === 'list'): ?>
+            <?php echo wp_admin_search('products', ['tab' => 'list'], '搜索商品...', $search); ?>
+        <?php endif; ?>
     </div>
 
     <?php if ($tab === 'list'): ?>
@@ -232,12 +235,6 @@ ob_start();
                 <a href="<?php echo url('admin/index.php?page=products&tab=list'); ?>" class="btn btn-sm <?php echo $statusFilter === 'all' ? 'btn-primary' : 'btn-secondary'; ?>">全部</a>
                 <a href="<?php echo url('admin/index.php?page=products&tab=list&status=published'); ?>" class="btn btn-sm <?php echo $statusFilter === 'published' ? 'btn-primary' : 'btn-secondary'; ?>">已上架</a>
                 <a href="<?php echo url('admin/index.php?page=products&tab=list&status=draft'); ?>" class="btn btn-sm <?php echo $statusFilter === 'draft' ? 'btn-primary' : 'btn-secondary'; ?>">草稿</a>
-                <form method="get" action="<?php echo url('admin/index.php'); ?>" style="display:flex; gap:6px; align-items:center; margin-left:8px;">
-                    <input type="hidden" name="page" value="products">
-                    <input type="hidden" name="tab" value="list">
-                    <input type="text" name="search" value="<?php echo e($search); ?>" placeholder="搜索商品..." class="search-input-sm">
-                    <button type="submit" class="btn btn-sm btn-secondary search-btn-sm">搜索</button>
-                </form>
                 <span style="flex:1;"></span>
                 <a href="<?php echo url('admin/index.php?page=products&tab=list&new=1'); ?>" class="btn btn-sm btn-primary">+ 新建商品</a>
             </div>
