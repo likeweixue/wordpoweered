@@ -16,6 +16,10 @@ use App\Models\StoreAftersale;
 
 $pageTitle = '我的';
 
+// 视图：默认个人信息；view=store 时显示商店相关（订单/优惠券/地址/售后）
+$view = $_GET['view'] ?? '';
+$isStoreView = ($view === 'store');
+
 $user = User::find(Auth::id()) ?: Auth::user();
 
 // 顶栏「写文章」按钮
@@ -276,16 +280,25 @@ ob_start();
 
 <div class="card">
     <div class="theme-tabs profile-tabs">
-        <button type="button" class="theme-tab active" data-panel="panel-info" onclick="wp_switch_profile_tab(this)">个人信息</button>
-        <button type="button" class="theme-tab" data-panel="panel-notify" onclick="wp_switch_profile_tab(this)">通知设置</button>
-        <button type="button" class="theme-tab" data-panel="panel-devices" onclick="wp_switch_profile_tab(this)">登录设备</button>
-        <button type="button" class="theme-tab" data-panel="panel-feed" onclick="wp_switch_profile_tab(this)">通知<?php if ($unreadCount > 0): ?><span class="tab-badge"><?php echo $unreadCount; ?></span><?php endif; ?></button>
-        <button type="button" class="theme-tab" data-panel="panel-security" onclick="wp_switch_profile_tab(this)">安全</button>
-        <button type="button" class="theme-tab" data-panel="panel-orders" onclick="wp_switch_profile_tab(this)">订单</button>
-        <button type="button" class="theme-tab" data-panel="panel-coupons" onclick="wp_switch_profile_tab(this)">优惠券</button>
-        <button type="button" class="theme-tab" data-panel="panel-addresses" onclick="wp_switch_profile_tab(this)">地址</button>
-        <button type="button" class="theme-tab" data-panel="panel-aftersales" onclick="wp_switch_profile_tab(this)">售后</button>
+        <?php if ($isStoreView): ?>
+            <button type="button" class="theme-tab active" data-panel="panel-orders" onclick="wp_switch_profile_tab(this)">订单</button>
+            <button type="button" class="theme-tab" data-panel="panel-coupons" onclick="wp_switch_profile_tab(this)">优惠券</button>
+            <button type="button" class="theme-tab" data-panel="panel-addresses" onclick="wp_switch_profile_tab(this)">地址</button>
+            <button type="button" class="theme-tab" data-panel="panel-aftersales" onclick="wp_switch_profile_tab(this)">售后</button>
+        <?php else: ?>
+            <button type="button" class="theme-tab active" data-panel="panel-info" onclick="wp_switch_profile_tab(this)">个人信息</button>
+            <button type="button" class="theme-tab" data-panel="panel-notify" onclick="wp_switch_profile_tab(this)">通知设置</button>
+            <button type="button" class="theme-tab" data-panel="panel-devices" onclick="wp_switch_profile_tab(this)">登录设备</button>
+            <button type="button" class="theme-tab" data-panel="panel-feed" onclick="wp_switch_profile_tab(this)">通知<?php if ($unreadCount > 0): ?><span class="tab-badge"><?php echo $unreadCount; ?></span><?php endif; ?></button>
+            <button type="button" class="theme-tab" data-panel="panel-security" onclick="wp_switch_profile_tab(this)">安全</button>
+        <?php endif; ?>
     </div>
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var t = document.querySelector('.profile-tabs .theme-tab.active');
+        if (t && window.wp_switch_profile_tab) { wp_switch_profile_tab(t); }
+    });
+    </script>
 
     <!-- 个人信息 -->
     <div class="profile-panel" id="panel-info">
@@ -540,7 +553,7 @@ ob_start();
             </div>
             <div class="form-group"><label>地区</label><input type="text" name="region" placeholder="省 / 市 / 区"></div>
             <div class="form-group"><label>详细地址</label><input type="text" name="detail"></div>
-            <div class="form-group"><label class="checkbox"><input type="checkbox" name="is_default" value="1"> 设为默认地址</label></div>
+            <div class="form-group"><label class="switch-field"><span class="switch-field-label">设为默认地址</span><span class="switch"><input type="checkbox" name="is_default" value="1"><span class="switch-track"></span></span></label></div>
             <button type="submit" class="btn btn-primary">添加地址</button>
         </form>
     </div>

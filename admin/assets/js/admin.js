@@ -2520,3 +2520,339 @@ document.addEventListener('DOMContentLoaded', function () {
     // 输入导致图片位置变化时跟随
     rich.addEventListener('input', function () { if (wp_active_img) wp_position_img_overlay(); });
 });
+
+// ===== 首页模块构建器 =====
+var wp_modules = [];
+var wp_editing_index = -1;
+var wp_editing_snapshot = null;
+var wp_dragged_id = null;
+
+var WP_MODULE_TYPE_LABELS = {
+    topbar: '顶栏', cover: '封面图 / 轮播图', latest: '最新文章',
+    category: '分类文章', waterfall: '瀑布流', comments: '显示评论',
+    tags: '标签滚动', footer: '底栏'
+};
+
+function wp_init_module_builder() {
+    if (typeof WP_HOME_MODULES === 'undefined') { return; }
+    wp_modules = JSON.parse(JSON.stringify(WP_HOME_MODULES || []));
+    wp_render_module_list();
+    // 字段实时同步（事件委托，兼容动态生成的表单）
+    document.addEventListener('input', wp_module_field_sync);
+    document.addEventListener('change', wp_module_field_sync);
+}
+
+function wp_module_field_sync(e) {
+    var f = e.target.closest('[data-module-field]');
+    if (!f || wp_editing_index < 0) { return; }
+    var key = f.getAttribute('data-key');
+    if (!key) { return; }
+    var t = e.target;
+    var val;
+    if (t.type === 'checkbox') { val = t.checked ? 1 : 0; }
+    else if (t.type === 'number') { val = parseInt(t.value, 10) || 0; }
+    else { val = t.value; }
+    wp_modules[wp_editing_index].settings[key] = val;
+    wp_sync_modules_input();
+}
+
+function wp_sync_modules_input() {
+    var el = document.getElementById('home-modules-input');
+    if (el) { el.value = JSON.stringify(wp_modules); }
+}
+
+function wp_module_summary(mod) {
+    var s = mod.settings || {};
+    function findMenuName(id) {
+        id = String(id); if (!id) { return '默认主导航'; }
+        for (var i = 0; i < (WP_MODULE_MENUS || []).length; i++) {
+            if (String(WP_MODULE_MENUS[i].id) === id) { return WP_MODULE_MENUS[i].name; }
+        }
+        return '默认主导航';
+    }
+    function findCatName(id) {
+        id = String(id);
+        for (var i = 0; i < (WP_MODULE_CATEGORIES || []).length; i++) {
+            if (String(WP_MODULE_CATEGORIES[i].id) === id) { return WP_MODULE_CATEGORIES[i].name; }
+        }
+        return '未选择分类';
+    }
+    switch (mod.type) {
+        case 'topbar': return findMenuName(s.menu_id);
+        case 'cover': return (s.images ? s.images.length : 0) + ' 张图片';
+        case 'latest': return '显示 ' + (s.count || 5) + ' 篇';
+        case 'category': return String(s.category_id) === '0' ? '未选择分类' : findCatName(s.category_id);
+        case 'waterfall': return (s.count || 9) + ' 篇';
+        case 'comments': return s.show_all ? '全部评论' : (s.count || 8) + ' 条';
+        case 'tags': return '全站标签';
+        case 'footer': return s.menu_id ? '已选菜单' : '无菜单';
+        default: return '';
+    }
+}
+
+function wp_render_module_list() {
+    var list = document.getElementById('module-list');
+    if (!list) { return; }
+    list.innerHTML = '';
+    wp_modules.forEach(function (mod) {
+        var row = document.createElement('div');
+        row.className = 'module-row';
+        row.draggable = true;
+        row.setAttribute('data-id', mod.id);
+        var label = WP_MODULE_TYPE_LABELS[mod.type] || mod.type;
+        var summary = wp_module_summary(mod);
+        var safeId = String(mod.id).replace(/'/g, "\\'");
+        row.innerHTML =
+            '<span class="module-drag" title="拖拽排序">⠿</span>' +
+            '<span class="module-name" onclick="wp_open_module_settings(\'' + safeId + '\')">' +
+              wp_esc_html(label) + (summary ? ' <small>' + wp_esc_html(summary) + '</small>' : '') +
+            '</span>' +
+            '<span class="module-actions">' +
+              '<button type="button" class="btn btn-sm btn-secondary" onclick="wp_open_module_settings(\'' + safeId + '\')">设置</button>' +
+              '<button type="button" class="btn btn-sm btn-danger" onclick="wp_remove_module(\'' + safeId + '\')">删除</button>' +
+            '</span>';
+        row.addEventListener('dragstart', function (e) {
+            wp_dragged_id = mod.id; row.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        });
+        row.addEventListener('dragend', function () { row.classList.remove('dragging'); });
+        row.addEventListener('dragover', function (e) { e.preventDefault(); });
+        row.addEventListener('drop', function (e) {
+            e.preventDefault();
+            if (!wp_dragged_id || wp_dragged_id === mod.id) { return; }
+            wp_reorder_modules(wp_dragged_id, mod.id);
+            wp_dragged_id = null;
+        });
+        list.appendChild(row);
+    });
+    wp_sync_modules_input();
+}
+
+function wp_reorder_modules(draggedId, targetId) {
+    var from = -1, to = -1;
+    wp_modules.forEach(function (m, i) { if (m.id === draggedId) { from = i; } if (m.id === targetId) { to = i; } });
+    if (from < 0 || to < 0 || from === to) { return; }
+    var item = wp_modules.splice(from, 1)[0];
+    wp_modules.splice(to, 0, item);
+    wp_render_module_list();
+}
+
+function wp_remove_module(id) {
+    if (!wp_confirm('删除该模块？前台将不再显示此模块。')) { return; }
+    wp_modules = wp_modules.filter(function (m) { return m.id !== id; });
+    wp_render_module_list();
+}
+
+function wp_module_default_settings(type) {
+    switch (type) {
+        case 'topbar': return { menu_id: '', bg: '' };
+        case 'cover': return { bg: '', images: [], height: 400, fit: 'cover', align: 'left', title: '', subtitle: '', title_size: 75, subtitle_size: 40, text_color: '#ffffff' };
+        case 'latest': return { count: 5, columns: 1 };
+        case 'category': return { title: '', category_id: 0, count: 5, columns: 1 };
+        case 'waterfall': return { count: 9 };
+        case 'comments': return { count: 8, show_all: 0 };
+        case 'tags': return {};
+        case 'footer': return { menu_id: '', bg: '', desc: '', copyright: '' };
+        default: return {};
+    }
+}
+
+function wp_open_module_picker() {
+    var body = document.getElementById('module-picker-body');
+    if (!body) { return; }
+    var types = ['topbar', 'cover', 'latest', 'category', 'waterfall', 'comments', 'tags', 'footer'];
+    body.innerHTML = types.map(function (t) {
+        return '<button type="button" class="module-pick-item" onclick="wp_add_module(\'' + t + '\')">' + wp_esc_html(WP_MODULE_TYPE_LABELS[t] || t) + '</button>';
+    }).join('');
+    document.getElementById('module-picker-modal').style.display = 'flex';
+}
+function wp_close_module_picker() { var m = document.getElementById('module-picker-modal'); if (m) { m.style.display = 'none'; } }
+
+function wp_add_module(type) {
+    var id = type + '-' + Math.random().toString(36).slice(2, 8);
+    wp_modules.push({ id: id, type: type, settings: wp_module_default_settings(type) });
+    wp_close_module_picker();
+    wp_render_module_list();
+    wp_open_module_settings(id);
+}
+
+function wp_open_module_settings(id) {
+    var idx = -1;
+    wp_modules.forEach(function (m, i) { if (m.id === id) { idx = i; } });
+    if (idx < 0) { return; }
+    wp_editing_index = idx;
+    wp_editing_snapshot = JSON.parse(JSON.stringify(wp_modules[idx]));
+    var mod = wp_modules[idx];
+    document.getElementById('module-settings-title').textContent = (WP_MODULE_TYPE_LABELS[mod.type] || mod.type) + ' · 设置';
+    var body = document.getElementById('module-settings-body');
+    body.innerHTML = wp_module_settings_html(mod);
+    document.getElementById('module-settings-modal').style.display = 'flex';
+    if (mod.type === 'cover') { wp_render_cover_image_list(); }
+}
+function wp_close_module_settings() {
+    var m = document.getElementById('module-settings-modal'); if (m) { m.style.display = 'none'; }
+    wp_editing_index = -1; wp_editing_snapshot = null;
+}
+function wp_cancel_module_settings() {
+    if (wp_editing_index >= 0 && wp_editing_snapshot) {
+        wp_modules[wp_editing_index] = wp_editing_snapshot;
+        wp_sync_modules_input();
+    }
+    wp_close_module_settings();
+}
+function wp_apply_module_settings() {
+    wp_render_module_list(); // 刷新摘要
+    wp_close_module_settings();
+}
+
+function wp_module_settings_html(mod) {
+    var s = mod.settings || {};
+    var esc = wp_esc_html;
+    function menuSelect(key, val, emptyLabel) {
+        var opts = '<option value="">' + esc(emptyLabel || '默认主导航') + '</option>';
+        (WP_MODULE_MENUS || []).forEach(function (m) {
+            opts += '<option value="' + m.id + '"' + (String(val) === String(m.id) ? ' selected' : '') + '>' + esc(m.name) + '</option>';
+        });
+        return '<div class="form-group"><label>菜单</label><select data-module-field data-key="' + key + '">' + opts + '</select></div>';
+    }
+    function colorField(label, key, val) {
+        return '<div class="form-group"><label>' + label + '</label><input type="color" data-module-field data-key="' + key + '" value="' + esc(val || '') + '"></div>';
+    }
+    function numField(label, key, val, min, max) {
+        return '<div class="form-group"><label>' + label + '</label><input type="number" data-module-field data-key="' + key + '" value="' + esc(String(val)) + '"' +
+            (min != null ? ' min="' + min + '"' : '') + (max != null ? ' max="' + max + '"' : '') + '></div>';
+    }
+    function txtField(label, key, val, ph) {
+        return '<div class="form-group"><label>' + label + '</label><input type="text" data-module-field data-key="' + key + '" value="' + esc(String(val || '')) + '"' +
+            (ph ? ' placeholder="' + esc(ph) + '"' : '') + '></div>';
+    }
+    function areaField(label, key, val, ph) {
+        return '<div class="form-group"><label>' + label + '</label><textarea data-module-field data-key="' + key + '" rows="3"' +
+            (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>' + esc(String(val || '')) + '</textarea></div>';
+    }
+    function colSelect(key, val) {
+        var h = '<div class="form-group"><label>每行篇数</label><select data-module-field data-key="' + key + '">';
+        for (var i = 1; i <= 6; i++) { h += '<option value="' + i + '"' + (String(val) === String(i) ? ' selected' : '') + '>' + i + ' 篇</option>'; }
+        return h + '</select></div>';
+    }
+    var h = '';
+    switch (mod.type) {
+        case 'topbar':
+            h += menuSelect('menu_id', s.menu_id, '默认主导航');
+            h += colorField('背景色（留空跟随颜色设置）', 'bg', s.bg);
+            break;
+        case 'cover':
+            h += colorField('背景色（留空透明）', 'bg', s.bg);
+            h += '<div class="form-group"><label>封面图片（可添加多张）</label>' +
+                '<div class="carousel-img-list" id="cover-img-list"></div>' +
+                '<div style="margin-top:8px;"><button type="button" class="btn btn-sm btn-secondary" onclick="wp_module_cover_add()">+ 添加图片</button></div>' +
+                '<span class="hint" style="display:block;margin-top:6px;">可填图床链接或从附件库选择，支持多张。</span></div>';
+            h += '<div class="form-row">' + numField('高度（px）', 'height', s.height, 100, 1000) +
+                '<div class="form-group"><label>图片填充</label><select data-module-field data-key="fit">' +
+                '<option value="cover"' + (s.fit === 'cover' ? ' selected' : '') + '>铺满（可能裁剪）</option>' +
+                '<option value="contain"' + (s.fit === 'contain' ? ' selected' : '') + '>按图片大小（不裁剪）</option></select></div>' +
+                '<div class="form-group"><label>文字位置</label><select data-module-field data-key="align">' +
+                '<option value="left"' + (s.align === 'left' ? ' selected' : '') + '>居左</option>' +
+                '<option value="center"' + (s.align === 'center' ? ' selected' : '') + '>居中</option>' +
+                '<option value="right"' + (s.align === 'right' ? ' selected' : '') + '>居右</option></select></div></div>';
+            h += '<div class="form-row">' + txtField('主标题（大字）', 'title', s.title, '例如：社会你麻哥') + txtField('副标题（小字）', 'subtitle', s.subtitle, '例如：未来无所不能') + '</div>';
+            h += '<div class="form-row">' + numField('主标题字号', 'title_size', s.title_size, 12, 100) + numField('副标题字号', 'subtitle_size', s.subtitle_size, 12, 80) + colorField('文字颜色', 'text_color', s.text_color) + '</div>';
+            break;
+        case 'latest':
+            h += numField('显示数量', 'count', s.count, 1, 50);
+            h += colSelect('columns', s.columns);
+            break;
+        case 'category':
+            h += txtField('模块标题（留空用分类名）', 'title', s.title, '例如：技术文章');
+            h += '<div class="form-group"><label>选择分类</label><select data-module-field data-key="category_id"><option value="0">请选择分类</option>';
+            (WP_MODULE_CATEGORIES || []).forEach(function (c) {
+                h += '<option value="' + c.id + '"' + (String(s.category_id) === String(c.id) ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+            });
+            h += '</select></div>';
+            h += '<div class="form-row">' + numField('显示数量', 'count', s.count, 1, 50) + colSelect('columns', s.columns) + '</div>';
+            break;
+        case 'waterfall':
+            h += numField('显示数量', 'count', s.count, 1, 60);
+            h += '<p class="hint">仅展示有封面的文章，封面比例 4:3，鼠标悬停时封面放大（参考 WordPress 的 Hestia 主题：https://themeisle.com/themes/hestia/）。</p>';
+            break;
+        case 'comments':
+            h += numField('显示数量', 'count', s.count, 1, 100);
+            h += '<div class="form-group"><label class="switch-field"><span class="switch-field-label">显示全部评论</span>' +
+                '<span class="switch"><input type="checkbox" data-module-field data-key="show_all" value="1"' + (s.show_all ? ' checked' : '') + '><span class="switch-track"></span></span></label></div>';
+            h += '<p class="hint">评论将在模块内纵向滚动展示。</p>';
+            break;
+        case 'tags':
+            h += '<p class="hint">自动展示全站标签，左右滚动；点击标签跳转到该标签下的文章列表。</p>';
+            break;
+        case 'footer':
+            h += menuSelect('menu_id', s.menu_id, '不显示菜单');
+            h += colorField('背景色（留空跟随颜色设置）', 'bg', s.bg);
+            h += txtField('底栏描述', 'desc', s.desc, '底栏描述');
+            h += areaField('版权文字（支持 HTML）', 'copyright', s.copyright, '© 2026 站点名 · 由 Wordpowered 强力驱动');
+            break;
+    }
+    return h;
+}
+
+function wp_render_cover_image_list() {
+    var list = document.getElementById('cover-img-list');
+    if (!list || wp_editing_index < 0) { return; }
+    var images = wp_modules[wp_editing_index].settings.images || [];
+    list.innerHTML = '';
+    images.forEach(function (img, i) {
+        var item = document.createElement('div');
+        item.className = 'carousel-img-item';
+        item.innerHTML = '<img src="' + wp_esc_html(img.url || '') + '" alt="">' +
+            '<span class="carousel-img-title">' + wp_esc_html(img.title || img.subtitle || '') + '</span>' +
+            '<button type="button" class="btn btn-sm btn-danger" onclick="wp_module_cover_remove(' + i + ')">删除</button>';
+        list.appendChild(item);
+    });
+}
+function wp_module_cover_remove(i) {
+    if (wp_editing_index < 0) { return; }
+    wp_modules[wp_editing_index].settings.images.splice(i, 1);
+    wp_render_cover_image_list();
+    wp_sync_modules_input();
+}
+function wp_module_cover_add() {
+    var box = document.createElement('div');
+    box.className = 'modal-overlay';
+    box.id = 'module-cover-add-modal';
+    box.style.display = 'flex';
+    box.innerHTML = '<div class="modal" style="width:460px;">' +
+        '<div class="modal-header"><span class="card-title">添加封面图</span>' +
+        '<button type="button" class="modal-close" onclick="wp_close_module_cover_add()">×</button></div>' +
+        '<div class="modal-body">' +
+        '<div class="form-group"><label>图床链接</label><input type="text" id="module-cover-url" placeholder="https://..."></div>' +
+        '<div class="form-group"><button type="button" class="btn btn-sm btn-secondary" onclick="wp_module_cover_pick_library()">从附件库选择</button></div>' +
+        '<div class="form-row">' +
+        '<div class="form-group"><label>主标题（可选）</label><input type="text" id="module-cover-title" placeholder="例如：社会你麻哥"></div>' +
+        '<div class="form-group"><label>副标题（可选）</label><input type="text" id="module-cover-subtitle" placeholder="例如：未来无所不能"></div>' +
+        '</div></div>' +
+        '<div class="modal-footer">' +
+        '<button type="button" class="btn btn-secondary" onclick="wp_close_module_cover_add()">取消</button>' +
+        '<button type="button" class="btn btn-primary" onclick="wp_confirm_module_cover_add()">添加</button>' +
+        '</div></div>';
+    document.body.appendChild(box);
+}
+function wp_close_module_cover_add() { var b = document.getElementById('module-cover-add-modal'); if (b) { b.remove(); } }
+function wp_module_cover_pick_library() {
+    wp_open_media_picker(function (url) { var i = document.getElementById('module-cover-url'); if (i) { i.value = url; } });
+}
+function wp_confirm_module_cover_add() {
+    var urlEl = document.getElementById('module-cover-url');
+    var titleEl = document.getElementById('module-cover-title');
+    var subtitleEl = document.getElementById('module-cover-subtitle');
+    var url = urlEl ? urlEl.value.trim() : '';
+    if (!url) { wp_alert('请填写链接或从附件库选择'); return; }
+    if (wp_editing_index < 0) { return; }
+    if (!wp_modules[wp_editing_index].settings.images) { wp_modules[wp_editing_index].settings.images = []; }
+    wp_modules[wp_editing_index].settings.images.push({
+        url: url,
+        title: titleEl ? titleEl.value.trim() : '',
+        subtitle: subtitleEl ? subtitleEl.value.trim() : ''
+    });
+    wp_render_cover_image_list();
+    wp_sync_modules_input();
+    wp_close_module_cover_add();
+}

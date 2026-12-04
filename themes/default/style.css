@@ -594,3 +594,45 @@ body.dark-mode .dropdown-menu a:hover { background: #374151; }
     .store-search { margin-left: 0; width: 100%; }
     .store-search input { flex: 1; width: auto; }
 }
+
+/* ===== 首页模块 ===== */
+.home-module { padding: 40px 0; }
+.module-heading { font-size: 22px; margin-bottom: 20px; }
+.module-heading a { color: var(--text); }
+.module-heading a:hover { color: var(--primary); }
+
+/* 瀑布流：封面比例 4:3，hover 放大（参考 WordPress 的 Hestia 主题：https://themeisle.com/themes/hestia/） */
+.waterfall-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.waterfall-card { display: block; border-radius: 2px; overflow: hidden; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.06); transition: box-shadow .25s ease; }
+.waterfall-card:hover { box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.waterfall-thumb { position: relative; width: 100%; padding-top: 75%; overflow: hidden; background: #eee; }
+.waterfall-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease; }
+.waterfall-card:hover .waterfall-thumb img { transform: scale(1.08); }
+.waterfall-caption { padding: 12px 14px; font-size: 14px; color: var(--text); font-weight: 600; line-height: 1.5; }
+
+/* 显示评论：纵向滚动 */
+.comments-scroll-wrap { max-height: 320px; overflow: hidden; position: relative; }
+.comments-scroll-track { animation: comments-scroll 28s linear infinite; }
+.comments-scroll-wrap:hover .comments-scroll-track { animation-play-state: paused; }
+.comment-item { padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; margin-bottom: 12px; }
+.comment-item-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
+.comment-item-author { font-size: 14px; }
+.comment-item-post { font-size: 12px; color: var(--text-muted); }
+.comment-item-post a { color: var(--primary); }
+.comment-item-body { font-size: 13px; color: var(--text-muted); margin: 0; }
+@keyframes comments-scroll { 0% { transform: translateY(0); } 100% { transform: translateY(-50%); } }
+
+/* 标签滚动：横向滚动 */
+.tags-marquee { overflow: hidden; white-space: nowrap; position: relative; }
+.tags-track { display: inline-flex; gap: 10px; animation: tags-scroll 32s linear infinite; }
+.tags-marquee:hover .tags-track { animation-play-state: paused; }
+.tag-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; font-size: 13px; color: var(--text); white-space: nowrap; }
+.tag-chip:hover { border-color: var(--primary); color: var(--primary); }
+.tag-count { font-size: 11px; background: var(--bg); border-radius: 999px; padding: 1px 7px; color: var(--text-muted); }
+@keyframes tags-scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+
+@media (max-width: 760px) {
+    .waterfall-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .home-module { padding: 28px 0; }
+    .module-heading { font-size: 18px; }
+}

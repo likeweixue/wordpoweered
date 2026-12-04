@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 use App\Models\Setting;
 use App\Models\Menu;
+use App\Models\Category;
 use App\Core\Csrf;
 
 $pageTitle = '主题';
@@ -52,39 +53,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'save_ui') {
             $slug = $_POST['theme'] ?? 'default';
-            // 轮播图：处理上传文件和已有图片（过滤 base64 预览数据）
-            $images = [];
-            foreach (($_POST['carousel_images'] ?? []) as $imgJson) {
-                $img = json_decode($imgJson, true);
-                if (is_array($img) && !empty($img['url']) && !str_starts_with($img['url'], 'data:')) {
-                    $images[] = ['url' => $img['url'], 'title' => $img['title'] ?? ''];
-                }
+            $modules = json_decode((string)($_POST['home_modules'] ?? ''), true);
+            if (!is_array($modules)) {
+                $modules = [];
             }
-            // 处理新上传的轮播图（base64 预览项的真正文件在此上传）
-            if (!empty($_FILES['carousel_upload']) && $_FILES['carousel_upload']['error'] === UPLOAD_ERR_OK) {
-                $up = \App\Core\Upload::file($_FILES['carousel_upload'], 'covers');
-                if ($up['success']) {
-                    $images[] = ['url' => $up['path'], 'title' => ''];
+            // 清洗：过滤封面图 base64 预览数据，补齐字段
+            $clean = [];
+            foreach ($modules as $m) {
+                if (!is_array($m) || empty($m['type'])) {
+                    continue;
                 }
+                $type = (string)$m['type'];
+                $settings = isset($m['settings']) && is_array($m['settings']) ? $m['settings'] : [];
+                if ($type === 'cover' && isset($settings['images']) && is_array($settings['images'])) {
+                    $imgs = [];
+                    foreach ($settings['images'] as $img) {
+                        if (is_array($img) && !empty($img['url']) && !str_starts_with((string)$img['url'], 'data:')) {
+                            $imgs[] = [
+                                'url'      => (string)$img['url'],
+                                'title'    => (string)($img['title'] ?? ''),
+                                'subtitle' => (string)($img['subtitle'] ?? ''),
+                            ];
+                        }
+                    }
+                    $settings['images'] = $imgs;
+                }
+                $clean[] = [
+                    'id'       => !empty($m['id']) ? (string)$m['id'] : ($type . '-' . substr(md5(uniqid('', true)), 0, 6)),
+                    'type'     => $type,
+                    'settings' => $settings,
+                ];
             }
             Setting::save([
-                'theme_' . $slug . '_carousel' => isset($_POST['ui_carousel']) ? '1' : '0',
-                'theme_' . $slug . '_carousel_images' => json_encode($images, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                'theme_' . $slug . '_carousel_height' => (string)(int)($_POST['carousel_height'] ?? 400),
-                'theme_' . $slug . '_carousel_fit' => $_POST['carousel_fit'] ?? 'cover',
-                'theme_' . $slug . '_carousel_align' => $_POST['carousel_align'] ?? 'center',
-                'theme_' . $slug . '_carousel_text_color' => $_POST['carousel_text_color'] ?? '#ffffff',
-                'theme_' . $slug . '_carousel_title_size' => (string)(int)($_POST['carousel_title_size'] ?? 32),
-                'theme_' . $slug . '_carousel_subtitle_size' => (string)(int)($_POST['carousel_subtitle_size'] ?? 18),
-                'theme_' . $slug . '_carousel_title' => trim($_POST['carousel_title'] ?? ''),
-                'theme_' . $slug . '_carousel_subtitle' => trim($_POST['carousel_subtitle'] ?? ''),
-                'theme_' . $slug . '_posts_per_row' => (string)(int)($_POST['posts_per_row'] ?? 1),
-                'theme_' . $slug . '_footer_show' => isset($_POST['ui_footer_show']) ? '1' : '0',
-                'theme_' . $slug . '_footer_desc' => trim($_POST['ui_footer_desc'] ?? ''),
-                'theme_' . $slug . '_footer_copyright' => trim($_POST['ui_footer_copyright'] ?? ''),
-                'theme_' . $slug . '_footer_menu' => trim($_POST['footer_menu'] ?? ''),
+                'theme_' . $slug . '_home_modules' => json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             ]);
-            flash('success', '主题设置已保存。');
+            flash('success', '首页模块已保存。');
             redirect('admin/index.php?page=theme&theme=' . urlencode($slug) . '&tab=ui');
         }
 
@@ -187,7 +190,8 @@ if ($currentTheme):
         <a href="<?php echo url('admin/index.php?page=theme&theme=' . $currentTheme['slug'] . '&tab=color'); ?>" class="theme-tab <?php echo $tab === 'color' ? 'active' : ''; ?>">颜色</a>
     </div>
 
-    <!-- 主题信息面板（标签页下方） -->
+    <?php if ($tab === 'about'): ?>
+    <!-- 主题信息面板（仅在「关于」标签页显示） -->
     <div class="theme-detail-head" style="margin-bottom:20px;">
         <div class="theme-detail-info">
             <div class="theme-detail-name"><?php echo e($currentTheme['name']); ?> <span class="badge badge-gray">v<?php echo e($currentTheme['version']); ?></span>
@@ -206,8 +210,6 @@ if ($currentTheme):
             </div>
         </div>
     </div>
-
-    <?php if ($tab === 'about'): ?>
     <div class="theme-about">
         <table class="data-table">
             <tbody>
@@ -233,163 +235,91 @@ if ($currentTheme):
         <div class="form-row">
             <div class="form-group">
                 <label>顶栏背景色</label>
-                <input type="color" name="color_header" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_color_header', '#ffffff')); ?>" style="height:40px; padding:4px;">
+                <input type="color" name="color_header" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_color_header', '#ffffff')); ?>">
             </div>
             <div class="form-group">
                 <label>底栏背景色</label>
-                <input type="color" name="color_footer" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_color_footer', '#ffffff')); ?>" style="height:40px; padding:4px;">
+                <input type="color" name="color_footer" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_color_footer', '#ffffff')); ?>">
             </div>
             <div class="form-group">
                 <label>页面背景色</label>
-                <input type="color" name="color_bg" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_color_bg', '#f7f8fa')); ?>" style="height:40px; padding:4px;">
+                <input type="color" name="color_bg" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_color_bg', '#f7f8fa')); ?>">
             </div>
         </div>
         <div class="form-group">
             <label>全局灰色（纪念模式）</label>
-            <label class="checkbox" style="margin-top:8px;">
-                <input type="checkbox" name="gray_mode" value="1" <?php echo setting('theme_' . $currentTheme['slug'] . '_gray_mode', '0') === '1' ? 'checked' : ''; ?>>
-                开启后全站变灰（用于纪念等场景）
+            <label class="switch-field" style="margin-top:8px;">
+                <span class="switch-field-label">开启后全站变灰（用于纪念等场景）</span>
+                <span class="switch">
+                    <input type="checkbox" name="gray_mode" value="1" <?php echo setting('theme_' . $currentTheme['slug'] . '_gray_mode', '0') === '1' ? 'checked' : ''; ?>>
+                    <span class="switch-track"></span>
+                </span>
             </label>
         </div>
         <p class="hint">默认顶栏/底栏为白色，页面背景为浅灰。设置后前台自动生效。</p>
         <button type="submit" class="btn btn-primary">保存颜色</button>
     </form>
     <?php else: ?>
-    <!-- 界面设置 -->
-    <form method="post" action="" class="theme-ui-form" enctype="multipart/form-data">
+    <?php
+    $modules = wp_home_modules($currentTheme['slug']);
+    $allMenus = Menu::all();
+    $allCategories = Category::all();
+    $menusJson = json_encode(array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name']], $allMenus), JSON_UNESCAPED_UNICODE);
+    $catsJson = json_encode(array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $allCategories), JSON_UNESCAPED_UNICODE);
+    $modulesJson = json_encode($modules, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    ?>
+    <!-- 界面设置：首页模块构建器 -->
+    <form method="post" action="" class="theme-ui-form" id="module-builder-form">
         <?php echo csrf_field(); ?>
         <input type="hidden" name="action" value="save_ui">
         <input type="hidden" name="theme" value="<?php echo e($currentTheme['slug']); ?>">
-        <input type="file" name="carousel_upload" id="carousel-upload-input" accept="image/*" style="display:none;" onchange="wp_carousel_upload_change()">
+        <input type="hidden" name="home_modules" id="home-modules-input" value="<?php echo e($modulesJson); ?>">
 
-        <div class="ui-section">
-        <h3 style="margin-bottom:14px;">轮播图</h3>
-        <div class="form-group">
-            <label class="checkbox">
-                <input type="checkbox" name="ui_carousel" value="1" <?php echo setting('theme_' . $currentTheme['slug'] . '_carousel', '1') === '1' ? 'checked' : ''; ?>>
-                显示轮播图
-            </label>
-        </div>
-
-        <?php
-        $carouselImages = json_decode(setting('theme_' . $currentTheme['slug'] . '_carousel_images', '[]'), true) ?: [];
-        ?>
-        <div class="form-group">
-            <label>轮播图片（可添加多张）</label>
-            <div class="carousel-img-list" id="carousel-img-list">
-                <?php foreach ($carouselImages as $ci): ?>
-                    <div class="carousel-img-item">
-                        <img src="<?php echo e($ci['url'] ?? ''); ?>" alt="">
-                        <span class="carousel-img-title"><?php echo e(($ci['title'] ?? '') ?: ($ci['subtitle'] ?? '')); ?></span>
-                        <button type="button" class="btn btn-sm btn-danger" onclick="this.parentNode.remove()">删除</button>
-                        <input type="hidden" name="carousel_images[]" value="<?php echo e(json_encode(['url' => $ci['url'] ?? '', 'title' => $ci['title'] ?? '', 'subtitle' => $ci['subtitle'] ?? ''], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); ?>">
-                    </div>
-                <?php endforeach; ?>
+        <div class="module-builder">
+            <div class="module-builder-head">
+                <h3>首页模块</h3>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="wp_open_module_picker()">+ 添加模块</button>
             </div>
-            <div class="media-field" style="margin-top:8px;">
-                <div class="upload-zone" onclick="wp_add_carousel_image()">
-                    <span class="upload-zone-plus">+</span>
-                    <span class="upload-zone-text">添加轮播图片</span>
-                </div>
-                <span class="hint" style="display:block; margin-top:6px;">可上传、从附件库选择或填图床链接，支持多张。</span>
-            </div>
+            <div class="module-list" id="module-list"></div>
+            <p class="hint" style="margin:10px 0;">拖拽左侧 ⠿ 调整顺序；点击模块名称或「设置」编辑；可删除不需要的模块（默认全部显示）。前台将按此顺序与显隐渲染。</p>
+            <button type="submit" class="btn btn-primary">保存设置</button>
         </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label>轮播图高度（px）</label>
-                <input type="number" name="carousel_height" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_carousel_height', '400')); ?>" min="100" max="1000">
-            </div>
-            <div class="form-group">
-                <label>图片填充方式</label>
-                <select name="carousel_fit">
-                    <?php $fit = setting('theme_' . $currentTheme['slug'] . '_carousel_fit', 'cover'); ?>
-                    <option value="cover" <?php echo $fit === 'cover' ? 'selected' : ''; ?>>铺满（可能裁剪）</option>
-                    <option value="contain" <?php echo $fit === 'contain' ? 'selected' : ''; ?>>按图片大小（不裁剪）</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label>文字位置</label>
-                <select name="carousel_align">
-                    <?php $align = setting('theme_' . $currentTheme['slug'] . '_carousel_align', 'center'); ?>
-                    <option value="center" <?php echo $align === 'center' ? 'selected' : ''; ?>>居中</option>
-                    <option value="left" <?php echo $align === 'left' ? 'selected' : ''; ?>>居左</option>
-                    <option value="right" <?php echo $align === 'right' ? 'selected' : ''; ?>>居右</option>
-                </select>
-            </div>
-        </div>
-        <div class="form-row">
-            <div class="form-group">
-                <label>主标题字号（px）</label>
-                <input type="number" name="carousel_title_size" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_carousel_title_size', '32')); ?>" min="12" max="100">
-            </div>
-            <div class="form-group">
-                <label>副标题字号（px）</label>
-                <input type="number" name="carousel_subtitle_size" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_carousel_subtitle_size', '18')); ?>" min="12" max="80">
-            </div>
-            <div class="form-group">
-                <label>文字颜色</label>
-                <input type="color" name="carousel_text_color" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_carousel_text_color', '#ffffff')); ?>" style="height:40px; padding:4px;">
-            </div>
-        </div>
-        <div class="form-row">
-            <div class="form-group">
-                <label>轮播图主标题（大字）</label>
-                <input type="text" name="carousel_title" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_carousel_title', '')); ?>" placeholder="例如：社会你麻哥">
-            </div>
-            <div class="form-group">
-                <label>轮播图副标题（小字）</label>
-                <input type="text" name="carousel_subtitle" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_carousel_subtitle', '')); ?>" placeholder="例如：未来无所不能">
-            </div>
-        </div>
-
-        </div>
-
-        <div class="ui-section">
-        <h3 style="margin-bottom:14px;">文章列表布局</h3>
-        <div class="form-group">
-            <label>一行显示几篇文章（1-6）</label>
-            <select name="posts_per_row">
-                <?php $ppr = setting('theme_' . $currentTheme['slug'] . '_posts_per_row', '1'); ?>
-                <?php for ($ri = 1; $ri <= 6; $ri++): ?>
-                    <option value="<?php echo $ri; ?>" <?php echo $ppr === (string)$ri ? 'selected' : ''; ?>><?php echo $ri; ?> 篇</option>
-                <?php endfor; ?>
-            </select>
-        </div>
-
-        </div>
-
-        <div class="ui-section">
-        <h3 style="margin-bottom:14px;">底栏版权 DIY</h3>
-        <div class="form-group">
-            <label class="checkbox">
-                <input type="checkbox" name="ui_footer_show" value="1" <?php echo setting('theme_' . $currentTheme['slug'] . '_footer_show', '1') === '1' ? 'checked' : ''; ?>>
-                显示底栏
-            </label>
-        </div>
-        <div class="form-group">
-            <label>底栏描述文字</label>
-            <input type="text" name="ui_footer_desc" value="<?php echo e(setting('theme_' . $currentTheme['slug'] . '_footer_desc', setting('site_description', ''))); ?>" placeholder="底栏描述">
-        </div>
-        <div class="form-group">
-            <label>版权文字（支持 HTML）</label>
-            <textarea name="ui_footer_copyright" rows="3" placeholder="© 2026 站点名 · 由 Wordpowered 强力驱动"><?php echo e(setting('theme_' . $currentTheme['slug'] . '_footer_copyright', '')); ?></textarea>
-        </div>
-        <div class="form-group">
-            <label>底栏菜单</label>
-            <?php $allMenus = Menu::all(); $footerMenuId = setting('theme_' . $currentTheme['slug'] . '_footer_menu', ''); ?>
-            <select name="footer_menu">
-                <option value="">不显示菜单</option>
-                <?php foreach ($allMenus as $m): ?>
-                    <option value="<?php echo (int)$m['id']; ?>" <?php echo (string)$footerMenuId === (string)$m['id'] ? 'selected' : ''; ?>><?php echo e($m['name']); ?></option>
-                <?php endforeach; ?>
-            </select>
-            <div class="hint" style="margin-top:4px;">选择一个已创建的菜单，将显示在底栏中。</div>
-        </div>
-        </div>
-
-        <button type="submit" class="btn btn-primary">保存设置</button>
     </form>
+
+    <!-- 模块设置面板 -->
+    <div class="modal-overlay" id="module-settings-modal" style="display:none;">
+        <div class="modal" style="width:560px;">
+            <div class="modal-header">
+                <span class="card-title" id="module-settings-title">模块设置</span>
+                <button type="button" class="modal-close" onclick="wp_cancel_module_settings()">×</button>
+            </div>
+            <div class="modal-body" id="module-settings-body"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="wp_cancel_module_settings()">取消</button>
+                <button type="button" class="btn btn-primary" onclick="wp_apply_module_settings()">完成</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加模块选择 -->
+    <div class="modal-overlay" id="module-picker-modal" style="display:none;">
+        <div class="modal" style="width:420px;">
+            <div class="modal-header">
+                <span class="card-title">添加模块</span>
+                <button type="button" class="modal-close" onclick="wp_close_module_picker()">×</button>
+            </div>
+            <div class="modal-body" id="module-picker-body"></div>
+        </div>
+    </div>
+
+    <script>
+    var WP_HOME_MODULES = <?php echo $modulesJson; ?>;
+    var WP_MODULE_MENUS = <?php echo $menusJson; ?>;
+    var WP_MODULE_CATEGORIES = <?php echo $catsJson; ?>;
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.wp_init_module_builder) { wp_init_module_builder(); }
+    });
+    </script>
     <?php endif; ?>
 </div>
 <?php

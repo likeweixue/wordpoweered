@@ -123,9 +123,12 @@ ob_start();
             <?php echo csrf_field(); ?>
             <input type="hidden" name="tab" value="payment">
             <div class="form-group">
-                <label class="checkbox">
-                    <input type="checkbox" name="store_pay_enabled" value="1" <?php echo setting('store_pay_enabled', '1') === '1' ? 'checked' : ''; ?>>
-                    启用商店支付
+                <label class="switch-field">
+                    <span class="switch-field-label">启用商店支付</span>
+                    <span class="switch">
+                        <input type="checkbox" name="store_pay_enabled" value="1" <?php echo setting('store_pay_enabled', '1') === '1' ? 'checked' : ''; ?>>
+                        <span class="switch-track"></span>
+                    </span>
                 </label>
             </div>
             <div class="form-row">

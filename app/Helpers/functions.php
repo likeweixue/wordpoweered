@@ -321,3 +321,152 @@ if (!function_exists('wp_admin_search')) {
         return (string)ob_get_clean();
     }
 }
+
+// ===== 首页模块化（首页模块构建器） =====
+
+if (!function_exists('wp_home_module_types')) {
+    /** 首页可用模块类型（顺序即默认顺序）：type => 中文名 */
+    function wp_home_module_types(): array
+    {
+        return [
+            'topbar'    => '顶栏',
+            'cover'     => '封面图 / 轮播图',
+            'latest'    => '最新文章',
+            'category'  => '分类文章',
+            'waterfall' => '瀑布流',
+            'comments'  => '显示评论',
+            'tags'      => '标签滚动',
+            'footer'    => '底栏',
+        ];
+    }
+}
+
+if (!function_exists('wp_home_module_label')) {
+    function wp_home_module_label(string $type): string
+    {
+        return wp_home_module_types()[$type] ?? $type;
+    }
+}
+
+if (!function_exists('wp_menu_tree')) {
+    /** 根据菜单 ID 构建带 children 的层级树（顶栏 / 底栏模块选择具体菜单时使用） */
+    function wp_menu_tree(int $menuId): array
+    {
+        $items = \App\Models\Menu::items($menuId);
+        $build = function (array $items, int $parentId) use (&$build): array {
+            $tree = [];
+            foreach ($items as $it) {
+                if ((int)($it['parent_id'] ?? 0) === $parentId) {
+                    $children = $build($items, (int)$it['id']);
+                    if ($children) {
+                        $it['children'] = $children;
+                    }
+                    $tree[] = $it;
+                }
+            }
+            return $tree;
+        };
+        return $build($items, 0);
+    }
+}
+
+if (!function_exists('wp_home_module_defaults')) {
+    /**
+     * 生成首页模块默认配置。
+     * 首次使用（未保存过模块）时，从旧版主题设置迁移数据，避免丢配置。
+     */
+    function wp_home_module_defaults(string $slug): array
+    {
+        $key = 'theme_' . $slug . '_';
+        $images = json_decode((string)setting($key . 'carousel_images', '[]'), true) ?: [];
+        $coverImages = [];
+        foreach ($images as $img) {
+            if (!empty($img['url']) && !str_starts_with((string)$img['url'], 'data:')) {
+                $coverImages[] = [
+                    'url'      => $img['url'],
+                    'title'    => $img['title'] ?? '',
+                    'subtitle' => $img['subtitle'] ?? '',
+                ];
+            }
+        }
+        // 兼容旧版「显示开关」：若用户原先关闭了轮播图/底栏，则默认不包含对应模块
+        $showCarousel = setting($key . 'carousel', '1') === '1';
+        $showFooter = setting($key . 'footer_show', '1') === '1';
+
+        // 默认「分类文章」模块指向第一个分类，保证前台默认有内容展示
+        $allCats = \App\Models\Category::all();
+        $firstCatId = !empty($allCats) ? (int)$allCats[0]['id'] : 0;
+
+        $modules = [
+            ['id' => 'topbar', 'type' => 'topbar', 'settings' => [
+                'menu_id' => '',
+                'bg'      => '',
+            ]],
+        ];
+        if ($showCarousel) {
+            $modules[] = ['id' => 'cover', 'type' => 'cover', 'settings' => [
+                'bg'            => '',
+                'images'        => $coverImages,
+                'height'        => (int)setting($key . 'carousel_height', 400),
+                'fit'           => (string)setting($key . 'carousel_fit', 'cover'),
+                'align'         => (string)setting($key . 'carousel_align', 'left'),
+                'title'         => (string)setting($key . 'carousel_title', ''),
+                'subtitle'      => (string)setting($key . 'carousel_subtitle', ''),
+                'title_size'    => (int)setting($key . 'carousel_title_size', 75),
+                'subtitle_size' => (int)setting($key . 'carousel_subtitle_size', 40),
+                'text_color'    => (string)setting($key . 'carousel_text_color', '#ffffff'),
+            ]];
+        }
+        $modules[] = ['id' => 'latest', 'type' => 'latest', 'settings' => [
+            'count'   => 5,
+            'columns' => (int)setting($key . 'posts_per_row', 1),
+        ]];
+        $modules[] = ['id' => 'category-1', 'type' => 'category', 'settings' => [
+            'title'       => '',
+            'category_id' => $firstCatId,
+            'count'       => 5,
+            'columns'     => 1,
+        ]];
+        $modules[] = ['id' => 'waterfall-1', 'type' => 'waterfall', 'settings' => [
+            'count' => 9,
+        ]];
+        $modules[] = ['id' => 'comments-1', 'type' => 'comments', 'settings' => [
+            'count'    => 8,
+            'show_all' => 0,
+        ]];
+        $modules[] = ['id' => 'tags-1', 'type' => 'tags', 'settings' => []];
+        if ($showFooter) {
+            $modules[] = ['id' => 'footer', 'type' => 'footer', 'settings' => [
+                'menu_id'   => (string)setting($key . 'footer_menu', ''),
+                'bg'        => '',
+                'desc'      => (string)setting($key . 'footer_desc', ''),
+                'copyright' => (string)setting($key . 'footer_copyright', ''),
+            ]];
+        }
+        return $modules;
+    }
+}
+
+if (!function_exists('wp_home_modules')) {
+    /** 读取当前首页模块配置；未保存则返回默认（迁移后的）配置 */
+    function wp_home_modules(string $slug): array
+    {
+        $raw = (string)setting('theme_' . $slug . '_home_modules', '');
+        if ($raw !== '') {
+            $data = json_decode($raw, true);
+            if (is_array($data) && !empty($data)) {
+                foreach ($data as &$m) {
+                    if (!isset($m['settings']) || !is_array($m['settings'])) {
+                        $m['settings'] = [];
+                    }
+                    if (empty($m['id'])) {
+                        $m['id'] = ($m['type'] ?? 'm') . '-' . substr(md5(uniqid('', true)), 0, 6);
+                    }
+                }
+                unset($m);
+                return $data;
+            }
+        }
+        return wp_home_module_defaults($slug);
+    }
+}

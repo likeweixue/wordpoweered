@@ -64,8 +64,9 @@ function admin_icon(string $name): string
 
         <nav class="sidebar-nav">
             <?php
-            // 个人中心态：显示「我的」「仪表盘」「文章」；其他页显示完整菜单
+            // 个人中心态：显示「我的」「仪表盘」「文章」「商店」；其他页显示完整菜单
             $renderNav = $nav;
+            $isStoreView = (($_GET['view'] ?? '') === 'store');
             if (!empty($selfMode)) {
                 $simpleKeys = ['profile', 'dashboard', 'posts', 'says'];
                 $filtered = [];
@@ -75,20 +76,29 @@ function admin_icon(string $name): string
                         $filtered[$group] = $kept;
                     }
                 }
+                // 「内容」分组下方追加「商店」入口（订单 / 优惠券 / 地址 / 售后）
+                $filtered['商店'] = ['profile_store' => ['商店', 'store']];
                 $renderNav = $filtered;
             }
             foreach ($renderNav as $group => $items): ?>
                 <div class="nav-group"><?php echo e($group); ?></div>
                 <?php foreach ($items as $key => $item): ?>
                     <?php
-                    // 个人中心态下，仪表盘/文章链接加 self=1（只看自己的数据）
-                    $link = 'admin/index.php?page=' . $key;
-                    if (!empty($selfMode) && in_array($key, ['dashboard', 'posts', 'says'], true)) {
-                        $link .= '&self=1';
+                    if ($key === 'profile_store') {
+                        // 个人中心「商店」视图入口
+                        $link = 'admin/index.php?page=profile&view=store';
+                        $active = $isStoreView;
+                    } else {
+                        // 个人中心态下，仪表盘/文章链接加 self=1（只看自己的数据）
+                        $link = 'admin/index.php?page=' . $key;
+                        if (!empty($selfMode) && in_array($key, ['dashboard', 'posts', 'says'], true)) {
+                            $link .= '&self=1';
+                        }
+                        $active = ($activePage === $key);
                     }
                     ?>
                     <a href="<?php echo url($link); ?>"
-                       class="nav-item <?php echo ($activePage === $key) ? 'active' : ''; ?>">
+                       class="nav-item <?php echo $active ? 'active' : ''; ?>">
                         <span class="nav-icon"><?php echo admin_icon($item[1]); ?></span>
                         <span><?php echo e($item[0]); ?></span>
                     </a>

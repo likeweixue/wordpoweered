@@ -166,9 +166,12 @@ ob_start();
         <?php echo csrf_field(); ?>
         <input type="hidden" name="tab" value="mail">
         <div class="form-group">
-            <label class="checkbox">
-                <input type="checkbox" name="mail_enabled" value="1" <?php echo setting('mail_enabled', '0') === '1' ? 'checked' : ''; ?>>
-                启用邮件发送（SMTP）
+            <label class="switch-field">
+                <span class="switch-field-label">启用邮件发送（SMTP）</span>
+                <span class="switch">
+                    <input type="checkbox" name="mail_enabled" value="1" <?php echo setting('mail_enabled', '0') === '1' ? 'checked' : ''; ?>>
+                    <span class="switch-track"></span>
+                </span>
             </label>
         </div>
         <div class="form-row">
@@ -230,9 +233,12 @@ ob_start();
         </div>
         <div class="form-group">
             <label>首页显示</label>
-            <label class="checkbox" style="margin-top:8px;">
-                <input type="checkbox" name="show_cover" value="1" <?php echo setting('show_cover', '1') === '1' ? 'checked' : ''; ?>>
-                在文章列表显示封面图
+            <label class="switch-field" style="margin-top:8px;">
+                <span class="switch-field-label">在文章列表显示封面图</span>
+                <span class="switch">
+                    <input type="checkbox" name="show_cover" value="1" <?php echo setting('show_cover', '1') === '1' ? 'checked' : ''; ?>>
+                    <span class="switch-track"></span>
+                </span>
             </label>
         </div>
         <button type="submit" class="btn btn-primary">保存文章设置</button>
@@ -244,23 +250,32 @@ ob_start();
         <input type="hidden" name="tab" value="users">
         <div class="form-group">
             <label>注册设置</label>
-            <label class="checkbox" style="margin-top:8px;">
-                <input type="checkbox" name="allow_registration" value="1" <?php echo setting('allow_registration', '0') === '1' ? 'checked' : ''; ?>>
-                允许访客注册账号
+            <label class="switch-field" style="margin-top:8px;">
+                <span class="switch-field-label">允许访客注册账号</span>
+                <span class="switch">
+                    <input type="checkbox" name="allow_registration" value="1" <?php echo setting('allow_registration', '0') === '1' ? 'checked' : ''; ?>>
+                    <span class="switch-track"></span>
+                </span>
             </label>
         </div>
         <div class="form-group">
             <label>注册审核</label>
-            <label class="checkbox" style="margin-top:8px;">
-                <input type="checkbox" name="registration_audit" value="1" <?php echo setting('registration_audit', '0') === '1' ? 'checked' : ''; ?>>
-                新注册用户需管理员审核后才能登录
+            <label class="switch-field" style="margin-top:8px;">
+                <span class="switch-field-label">新注册用户需管理员审核后才能登录</span>
+                <span class="switch">
+                    <input type="checkbox" name="registration_audit" value="1" <?php echo setting('registration_audit', '0') === '1' ? 'checked' : ''; ?>>
+                    <span class="switch-track"></span>
+                </span>
             </label>
         </div>
         <div class="form-group">
             <label>投稿权限</label>
-            <label class="checkbox" style="margin-top:8px;">
-                <input type="checkbox" name="allow_user_post" value="1" <?php echo setting('allow_user_post', '1') === '1' ? 'checked' : ''; ?>>
-                允许注册用户投稿文章
+            <label class="switch-field" style="margin-top:8px;">
+                <span class="switch-field-label">允许注册用户投稿文章</span>
+                <span class="switch">
+                    <input type="checkbox" name="allow_user_post" value="1" <?php echo setting('allow_user_post', '1') === '1' ? 'checked' : ''; ?>>
+                    <span class="switch-track"></span>
+                </span>
             </label>
         </div>
         <div class="form-group">
@@ -355,23 +370,32 @@ ob_start();
         <input type="hidden" name="tab" value="comments">
         <div class="form-group">
             <label>评论开关</label>
-            <label class="checkbox" style="margin-top:8px;">
-                <input type="checkbox" name="comment_enabled" value="1" <?php echo setting('comment_enabled', '1') === '1' ? 'checked' : ''; ?>>
-                全站默认开启评论
+            <label class="switch-field" style="margin-top:8px;">
+                <span class="switch-field-label">全站默认开启评论</span>
+                <span class="switch">
+                    <input type="checkbox" name="comment_enabled" value="1" <?php echo setting('comment_enabled', '1') === '1' ? 'checked' : ''; ?>>
+                    <span class="switch-track"></span>
+                </span>
             </label>
         </div>
         <div class="form-group">
             <label>审核</label>
-            <label class="checkbox" style="margin-top:8px;">
-                <input type="checkbox" name="comment_audit" value="1" <?php echo setting('comment_auto_approve', '1') === '1' ? '' : 'checked'; ?>>
-                新评论需要审核后才显示
+            <label class="switch-field" style="margin-top:8px;">
+                <span class="switch-field-label">新评论需要审核后才显示</span>
+                <span class="switch">
+                    <input type="checkbox" name="comment_audit" value="1" <?php echo setting('comment_auto_approve', '1') === '1' ? '' : 'checked'; ?>>
+                    <span class="switch-track"></span>
+                </span>
             </label>
         </div>
         <div class="form-group">
             <label>评论权限</label>
-            <label class="checkbox" style="margin-top:8px;">
-                <input type="checkbox" name="comment_login_required" value="1" <?php echo setting('comment_login_required', '0') === '1' ? 'checked' : ''; ?>>
-                仅登录用户可评论
+            <label class="switch-field" style="margin-top:8px;">
+                <span class="switch-field-label">仅登录用户可评论</span>
+                <span class="switch">
+                    <input type="checkbox" name="comment_login_required" value="1" <?php echo setting('comment_login_required', '0') === '1' ? 'checked' : ''; ?>>
+                    <span class="switch-track"></span>
+                </span>
             </label>
         </div>
         <button type="submit" class="btn btn-primary">保存评论设置</button>

@@ -79,9 +79,12 @@ ob_start();
         <input type="hidden" name="action" value="save_global">
         <input type="hidden" name="tab" value="discount">
         <div class="form-group">
-            <label class="checkbox">
-                <input type="checkbox" name="store_global_discount_enabled" value="1" <?php echo setting('store_global_discount_enabled', '0') === '1' ? 'checked' : ''; ?>>
-                开启全场折扣
+            <label class="switch-field">
+                <span class="switch-field-label">开启全场折扣</span>
+                <span class="switch">
+                    <input type="checkbox" name="store_global_discount_enabled" value="1" <?php echo setting('store_global_discount_enabled', '0') === '1' ? 'checked' : ''; ?>>
+                    <span class="switch-track"></span>
+                </span>
             </label>
         </div>
         <div class="form-group">
@@ -107,7 +110,7 @@ ob_start();
         <input type="number" step="0.01" name="min_amount" placeholder="最低消费" value="<?php echo e((string)($editing['min_amount'] ?? '0')); ?>" style="max-width:120px;">
         <input type="number" name="total" placeholder="总量(0不限)" value="<?php echo (int)($editing['total'] ?? 0); ?>" style="max-width:120px;">
         <input type="date" name="expires_at" value="<?php echo e(substr((string)($editing['expires_at'] ?? ''), 0, 10)); ?>">
-        <label class="checkbox"><input type="checkbox" name="status" value="1" <?php echo !$editing || (int)$editing['status'] === 1 ? 'checked' : ''; ?>> 启用</label>
+        <label class="switch-field"><span class="switch-field-label">启用</span><span class="switch"><input type="checkbox" name="status" value="1" <?php echo !$editing || (int)$editing['status'] === 1 ? 'checked' : ''; ?>><span class="switch-track"></span></span></label>
         <button type="submit" class="btn btn-sm btn-primary"><?php echo $editing ? '保存修改' : '添加优惠券'; ?></button>
         <?php if ($editing): ?><a href="<?php echo url('admin/index.php?page=promotions&tab=coupon'); ?>" class="btn btn-sm btn-secondary">取消</a><?php endif; ?>
     </form>
