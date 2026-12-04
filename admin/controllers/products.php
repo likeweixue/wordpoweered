@@ -1,0 +1,357 @@
+<?php
+/**
+ * 商店 - 商品管理（商品 / 分类 / 标签）
+ */
+
+declare(strict_types=1);
+
+use App\Models\Product;
+use App\Models\Setting;
+use App\Core\Auth;
+use App\Core\Csrf;
+use App\Core\Database;
+
+$pageTitle = '商品';
+
+$tab = $_GET['tab'] ?? 'list';
+$editingId = (int)($_GET['id'] ?? 0);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!Csrf::verify($_POST['_token'] ?? '')) {
+        flash('error', 'CSRF 校验失败。');
+    } else {
+        $action = $_POST['action'] ?? '';
+
+        if ($action === 'save_product') {
+            $id = (int)($_POST['id'] ?? 0);
+            $title = trim((string)($_POST['title'] ?? ''));
+            if ($title === '') {
+                flash('error', '请填写商品名称。');
+                redirect('admin/index.php?page=products&tab=list');
+            }
+            $data = [
+                'title'          => $title,
+                'slug'           => Product::uniqueSlug($title, (string)($_POST['slug'] ?? ''), $id),
+                'description'    => trim((string)($_POST['description'] ?? '')),
+                'content'        => (string)($_POST['content'] ?? ''),
+                'cover'          => wp_media_value('cover', '', 'store'),
+                'price'          => (float)($_POST['price'] ?? 0),
+                'original_price' => (float)($_POST['original_price'] ?? 0),
+                'category_id'    => (int)($_POST['category_id'] ?? 0) ?: null,
+                'status'         => ($_POST['status'] ?? 'draft') === 'published' ? 'published' : 'draft',
+                'stock'          => (int)($_POST['stock'] ?? -1),
+                'delivery_text'  => (string)($_POST['delivery_text'] ?? ''),
+                'delivery_file'  => trim((string)($_POST['delivery_file'] ?? '')),
+                'sort_order'     => (int)($_POST['sort_order'] ?? 0),
+            ];
+            $tagIds = array_map('intval', (array)($_POST['tags'] ?? []));
+            if ($id > 0) {
+                Product::update($id, $data);
+                Product::syncTags($id, $tagIds);
+                flash('success', '商品已更新。');
+            } else {
+                $data['author_id'] = Auth::id();
+                $newId = Product::create($data);
+                Product::syncTags($newId, $tagIds);
+                flash('success', '商品已创建。');
+            }
+            redirect('admin/index.php?page=products&tab=list');
+
+        } elseif ($action === 'delete_product') {
+            Product::delete((int)($_POST['id'] ?? 0));
+            flash('success', '商品已删除。');
+            redirect('admin/index.php?page=products&tab=list');
+
+        } elseif ($action === 'save_category') {
+            $cid = (int)($_POST['id'] ?? 0);
+            $name = trim((string)($_POST['name'] ?? ''));
+            if ($name !== '') {
+                $slug = trim((string)preg_replace('/[^a-zA-Z0-9\x{4e00}-\x{9fa5}-]+/u', '-', trim((string)($_POST['slug'] ?? '')) ?: $name), '-');
+                if ($cid > 0) {
+                    Database::execute('UPDATE product_categories SET name = ?, slug = ?, description = ? WHERE id = ?', [$name, $slug, (string)($_POST['description'] ?? ''), $cid]);
+                } else {
+                    Database::execute('INSERT INTO product_categories (name, slug, description) VALUES (?, ?, ?)', [$name, $slug, (string)($_POST['description'] ?? '')]);
+                }
+                flash('success', '商品分类已保存。');
+            }
+            redirect('admin/index.php?page=products&tab=categories');
+
+        } elseif ($action === 'delete_category') {
+            $cid = (int)($_POST['id'] ?? 0);
+            Database::execute('UPDATE products SET category_id = NULL WHERE category_id = ?', [$cid]);
+            Database::execute('DELETE FROM product_categories WHERE id = ?', [$cid]);
+            flash('success', '商品分类已删除。');
+            redirect('admin/index.php?page=products&tab=categories');
+
+        } elseif ($action === 'save_tag') {
+            $tid = (int)($_POST['id'] ?? 0);
+            $name = trim((string)($_POST['name'] ?? ''));
+            if ($name !== '') {
+                $slug = trim((string)preg_replace('/[^a-zA-Z0-9\x{4e00}-\x{9fa5}-]+/u', '-', trim((string)($_POST['slug'] ?? '')) ?: $name), '-');
+                if ($tid > 0) {
+                    Database::execute('UPDATE product_tags SET name = ?, slug = ? WHERE id = ?', [$name, $slug, $tid]);
+                } else {
+                    Database::execute('INSERT INTO product_tags (name, slug) VALUES (?, ?)', [$name, $slug]);
+                }
+                flash('success', '商品标签已保存。');
+            }
+            redirect('admin/index.php?page=products&tab=tags');
+
+        } elseif ($action === 'delete_tag') {
+            $tid = (int)($_POST['id'] ?? 0);
+            Database::execute('DELETE FROM product_tag WHERE tag_id = ?', [$tid]);
+            Database::execute('DELETE FROM product_tags WHERE id = ?', [$tid]);
+            flash('success', '商品标签已删除。');
+            redirect('admin/index.php?page=products&tab=tags');
+        }
+    }
+    redirect('admin/index.php?page=products&tab=' . $tab);
+}
+
+$tabs = ['list' => '商品列表', 'categories' => '分类', 'tags' => '标签'];
+
+// 商品列表
+$pageNum = max(1, (int)($_GET['p'] ?? 1));
+$search = trim((string)($_GET['search'] ?? ''));
+$statusFilter = $_GET['status'] ?? 'all';
+$result = Product::paginate($pageNum, 20, in_array($statusFilter, ['published', 'draft'], true) ? $statusFilter : 'all', null, $search ?: null);
+$products = $result['items'];
+$totalPages = max(1, (int)ceil($result['total'] / 20));
+
+$productCategories = Database::fetchAll('SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id) AS product_count FROM product_categories c ORDER BY c.name ASC');
+$productTags = Database::fetchAll('SELECT t.*, (SELECT COUNT(*) FROM product_tag pt WHERE pt.tag_id = t.id) AS product_count FROM product_tags t ORDER BY t.name ASC');
+
+$editing = $editingId > 0 ? Product::find($editingId) : null;
+$editingTagIds = $editingId > 0 ? array_map(fn($t) => (int)$t['id'], Product::tags($editingId)) : [];
+
+ob_start();
+?>
+<div class="card">
+    <div class="theme-tabs">
+        <?php foreach ($tabs as $key => $label): ?>
+            <a href="<?php echo url('admin/index.php?page=products&tab=' . $key); ?>" class="theme-tab <?php echo $tab === $key ? 'active' : ''; ?>"><?php echo e($label); ?></a>
+        <?php endforeach; ?>
+    </div>
+
+    <?php if ($tab === 'list'): ?>
+        <?php if ($editingId > 0 || isset($_GET['new'])): ?>
+            <h3 style="margin-bottom:14px; font-size:15px;"><?php echo $editing ? '编辑商品' : '新建商品'; ?></h3>
+            <form method="post" action="" enctype="multipart/form-data">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="action" value="save_product">
+                <input type="hidden" name="id" value="<?php echo (int)($editing['id'] ?? 0); ?>">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>商品名称</label>
+                        <input type="text" name="title" value="<?php echo e($editing['title'] ?? ''); ?>" required>
+                    </div>
+                    <div class="form-group">
+                        <label>别名 (slug)</label>
+                        <input type="text" name="slug" value="<?php echo e($editing['slug'] ?? ''); ?>" placeholder="留空自动生成">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>商品简介</label>
+                    <textarea name="description" rows="2" placeholder="一句话描述，显示在商品卡片上"><?php echo e($editing['description'] ?? ''); ?></textarea>
+                </div>
+                <div class="form-group">
+                    <label>商品详情</label>
+                    <textarea name="content" rows="6" placeholder="支持 HTML"><?php echo e($editing['content'] ?? ''); ?></textarea>
+                </div>
+                <div class="form-group">
+                    <label>商品封面（16:9 推荐）</label>
+                    <?php echo wp_media_field('cover', (string)($editing['cover'] ?? ''), '上传商品封面'); ?>
+                    <input type="hidden" name="cover" id="cover-input" value="<?php echo e((string)($editing['cover'] ?? '')); ?>">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>售价（元）</label>
+                        <input type="number" step="0.01" min="0" name="price" value="<?php echo e((string)($editing['price'] ?? '0.00')); ?>">
+                    </div>
+                    <div class="form-group">
+                        <label>原价（元，可选）</label>
+                        <input type="number" step="0.01" min="0" name="original_price" value="<?php echo e((string)($editing['original_price'] ?? '0.00')); ?>">
+                    </div>
+                    <div class="form-group">
+                        <label>库存（-1 表示不限）</label>
+                        <input type="number" name="stock" value="<?php echo (int)($editing['stock'] ?? -1); ?>">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>商品分类</label>
+                        <select name="category_id">
+                            <option value="0">不分类</option>
+                            <?php foreach ($productCategories as $c): ?>
+                                <option value="<?php echo $c['id']; ?>" <?php echo (int)($editing['category_id'] ?? 0) === (int)$c['id'] ? 'selected' : ''; ?>><?php echo e($c['name']); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>状态</label>
+                        <select name="status">
+                            <option value="published" <?php echo ($editing['status'] ?? '') === 'published' ? 'selected' : ''; ?>>已上架</option>
+                            <option value="draft" <?php echo ($editing['status'] ?? 'draft') === 'draft' ? 'selected' : ''; ?>>草稿</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>排序（越大越靠前）</label>
+                        <input type="number" name="sort_order" value="<?php echo (int)($editing['sort_order'] ?? 0); ?>">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>商品标签</label>
+                    <div class="checkbox-wrap">
+                        <?php if ($productTags): foreach ($productTags as $t): ?>
+                            <label class="checkbox">
+                                <input type="checkbox" name="tags[]" value="<?php echo $t['id']; ?>" <?php echo in_array((int)$t['id'], $editingTagIds, true) ? 'checked' : ''; ?>>
+                                <?php echo e($t['name']); ?>
+                            </label>
+                        <?php endforeach; else: ?>
+                            <span class="hint">还没有商品标签，可在「标签」标签页创建。</span>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <hr style="border:none; border-top:1px solid #eee; margin:18px 0;">
+                <h4 style="margin-bottom:10px; font-size:14px;">虚拟商品发货内容（用户付款并点击发货后才可见）</h4>
+                <div class="form-group">
+                    <label>发货文本</label>
+                    <textarea name="delivery_text" rows="4" placeholder="例如：激活码、下载提取码、说明文字"><?php echo e($editing['delivery_text'] ?? ''); ?></textarea>
+                </div>
+                <div class="form-group">
+                    <label>发货附件地址（可选）</label>
+                    <input type="text" name="delivery_file" value="<?php echo e($editing['delivery_file'] ?? ''); ?>" placeholder="https://... 或附件库地址">
+                </div>
+                <div style="display:flex; gap:8px; margin-top:8px;">
+                    <button type="submit" class="btn btn-primary">保存商品</button>
+                    <a href="<?php echo url('admin/index.php?page=products&tab=list'); ?>" class="btn btn-secondary">取消</a>
+                </div>
+            </form>
+        <?php else: ?>
+            <div class="filter-bar">
+                <a href="<?php echo url('admin/index.php?page=products&tab=list'); ?>" class="btn btn-sm <?php echo $statusFilter === 'all' ? 'btn-primary' : 'btn-secondary'; ?>">全部</a>
+                <a href="<?php echo url('admin/index.php?page=products&tab=list&status=published'); ?>" class="btn btn-sm <?php echo $statusFilter === 'published' ? 'btn-primary' : 'btn-secondary'; ?>">已上架</a>
+                <a href="<?php echo url('admin/index.php?page=products&tab=list&status=draft'); ?>" class="btn btn-sm <?php echo $statusFilter === 'draft' ? 'btn-primary' : 'btn-secondary'; ?>">草稿</a>
+                <form method="get" action="<?php echo url('admin/index.php'); ?>" style="display:flex; gap:6px; align-items:center; margin-left:8px;">
+                    <input type="hidden" name="page" value="products">
+                    <input type="hidden" name="tab" value="list">
+                    <input type="text" name="search" value="<?php echo e($search); ?>" placeholder="搜索商品..." class="search-input-sm">
+                    <button type="submit" class="btn btn-sm btn-secondary search-btn-sm">搜索</button>
+                </form>
+                <span style="flex:1;"></span>
+                <a href="<?php echo url('admin/index.php?page=products&tab=list&new=1'); ?>" class="btn btn-sm btn-primary">+ 新建商品</a>
+            </div>
+            <?php if ($products): ?>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead><tr><th style="width:64px;">封面</th><th>商品号</th><th>名称</th><th>分类</th><th>价格</th><th>库存</th><th>销量</th><th>状态</th><th>操作</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($products as $p): ?>
+                        <tr>
+                            <td class="col-cover"><?php if ($p['cover']): ?><img src="<?php echo e(url($p['cover'])); ?>" alt=""><?php endif; ?></td>
+                            <td><code><?php echo e($p['product_no']); ?></code></td>
+                            <td><a href="<?php echo url('admin/index.php?page=products&tab=list&id=' . $p['id']); ?>"><?php echo e($p['title']); ?></a></td>
+                            <td><?php echo e($p['category_name'] ?? '—'); ?></td>
+                            <td>¥<?php echo number_format((float)$p['price'], 2); ?></td>
+                            <td><?php echo (int)$p['stock'] < 0 ? '不限' : (int)$p['stock']; ?></td>
+                            <td><?php echo (int)$p['sales']; ?></td>
+                            <td><?php echo $p['status'] === 'published' ? '<span class="badge badge-green">已上架</span>' : '<span class="badge badge-gray">草稿</span>'; ?></td>
+                            <td class="actions">
+                                <a href="<?php echo url('store/p/' . rawurlencode($p['slug'])); ?>" target="_blank" class="btn btn-sm btn-secondary">预览</a>
+                                <form method="post" action="" style="display:inline;" onsubmit="return wp_confirm('删除该商品？')">
+                                    <?php echo csrf_field(); ?>
+                                    <input type="hidden" name="action" value="delete_product">
+                                    <input type="hidden" name="id" value="<?php echo $p['id']; ?>">
+                                    <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                                </form>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <?php if ($totalPages > 1): ?>
+            <div class="pagination">
+                <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+                    <?php if ($i === $pageNum): ?><span class="current"><?php echo $i; ?></span>
+                    <?php else: ?><a href="<?php echo url('admin/index.php?page=products&tab=list&p=' . $i . ($search ? '&search=' . urlencode($search) : '')); ?>"><?php echo $i; ?></a><?php endif; ?>
+                <?php endfor; ?>
+            </div>
+            <?php endif; ?>
+            <?php else: ?>
+                <div class="empty"><p>还没有商品。</p></div>
+            <?php endif; ?>
+        <?php endif; ?>
+
+    <?php elseif ($tab === 'categories'): ?>
+        <form method="post" action="" class="inline-form">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="action" value="save_category">
+            <input type="text" name="name" placeholder="分类名称" required>
+            <input type="text" name="slug" placeholder="别名（可留空）">
+            <input type="text" name="description" placeholder="描述（可选）">
+            <button type="submit" class="btn btn-sm btn-primary">添加分类</button>
+        </form>
+        <?php if ($productCategories): ?>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>名称</th><th>别名</th><th>商品数</th><th>描述</th><th>操作</th></tr></thead>
+                <tbody>
+                <?php foreach ($productCategories as $c): ?>
+                    <tr>
+                        <td><?php echo e($c['name']); ?></td>
+                        <td><a href="<?php echo url('store/c/' . rawurlencode($c['slug'])); ?>" target="_blank" title="打开前台"><code><?php echo e($c['slug']); ?></code></a></td>
+                        <td><?php echo (int)$c['product_count']; ?></td>
+                        <td><?php echo e($c['description'] ?? ''); ?></td>
+                        <td>
+                            <form method="post" action="" style="display:inline;" onsubmit="return wp_confirm('删除该分类？其下商品将变为未分类。')">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="action" value="delete_category">
+                                <input type="hidden" name="id" value="<?php echo $c['id']; ?>">
+                                <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php else: ?><div class="empty"><p>还没有商品分类。</p></div><?php endif; ?>
+
+    <?php else: ?>
+        <form method="post" action="" class="inline-form">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="action" value="save_tag">
+            <input type="text" name="name" placeholder="标签名称" required>
+            <input type="text" name="slug" placeholder="别名（可留空）">
+            <button type="submit" class="btn btn-sm btn-primary">添加标签</button>
+        </form>
+        <?php if ($productTags): ?>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>名称</th><th>别名</th><th>商品数</th><th>操作</th></tr></thead>
+                <tbody>
+                <?php foreach ($productTags as $t): ?>
+                    <tr>
+                        <td><span class="badge badge-gray"># <?php echo e($t['name']); ?></span></td>
+                        <td><a href="<?php echo url('store/t/' . rawurlencode($t['slug'])); ?>" target="_blank"><code><?php echo e($t['slug']); ?></code></a></td>
+                        <td><?php echo (int)$t['product_count']; ?></td>
+                        <td>
+                            <form method="post" action="" style="display:inline;" onsubmit="return wp_confirm('删除该标签？')">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="action" value="delete_tag">
+                                <input type="hidden" name="id" value="<?php echo $t['id']; ?>">
+                                <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php else: ?><div class="empty"><p>还没有商品标签。</p></div><?php endif; ?>
+    <?php endif; ?>
+</div>
+<?php
+$content = ob_get_clean();
+admin_render_content($content);

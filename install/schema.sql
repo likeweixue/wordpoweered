@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS `users` (
   `bio` TEXT NULL,
   `notify_settings` TEXT NULL,
   `security_settings` TEXT NULL,
+  `store_status` VARCHAR(20) NOT NULL DEFAULT 'normal',
+  `store_vip` TINYINT(1) NOT NULL DEFAULT 0,
   `created_at` DATETIME NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_username` (`username`)
@@ -197,6 +199,122 @@ CREATE TABLE IF NOT EXISTS `settings` (
   `value` LONGTEXT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_key` (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===== 商店 =====
+
+-- 商品分类
+CREATE TABLE IF NOT EXISTS `product_categories` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(120) NOT NULL,
+  `slug` VARCHAR(120) NOT NULL,
+  `description` TEXT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_slug` (`slug`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 商品标签
+CREATE TABLE IF NOT EXISTS `product_tags` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(120) NOT NULL,
+  `slug` VARCHAR(120) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_slug` (`slug`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 商品
+CREATE TABLE IF NOT EXISTS `products` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `product_no` VARCHAR(120) NOT NULL DEFAULT '',
+  `title` VARCHAR(255) NOT NULL,
+  `slug` VARCHAR(255) NOT NULL,
+  `description` TEXT NULL,
+  `content` LONGTEXT NULL,
+  `cover` VARCHAR(255) NOT NULL DEFAULT '',
+  `price` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  `original_price` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  `category_id` INT UNSIGNED NULL,
+  `author_id` INT UNSIGNED NOT NULL,
+  `status` ENUM('published','draft') NOT NULL DEFAULT 'draft',
+  `stock` INT NOT NULL DEFAULT -1,
+  `sales` INT UNSIGNED NOT NULL DEFAULT 0,
+  `delivery_text` LONGTEXT NULL,
+  `delivery_file` VARCHAR(255) NOT NULL DEFAULT '',
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL,
+  `updated_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_slug` (`slug`),
+  KEY `idx_category` (`category_id`),
+  KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 商品-标签关联
+CREATE TABLE IF NOT EXISTS `product_tag` (
+  `product_id` INT UNSIGNED NOT NULL,
+  `tag_id` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`product_id`, `tag_id`),
+  KEY `idx_tag` (`tag_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 订单
+CREATE TABLE IF NOT EXISTS `store_orders` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_no` VARCHAR(120) NOT NULL,
+  `user_id` INT UNSIGNED NULL,
+  `product_id` INT UNSIGNED NOT NULL,
+  `product_title` VARCHAR(255) NOT NULL DEFAULT '',
+  `product_cover` VARCHAR(255) NOT NULL DEFAULT '',
+  `quantity` INT UNSIGNED NOT NULL DEFAULT 1,
+  `amount` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  `coupon_id` INT UNSIGNED NULL,
+  `discount_amount` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'pending',
+  `trade_no` VARCHAR(160) NOT NULL DEFAULT '',
+  `buyer_note` VARCHAR(500) NOT NULL DEFAULT '',
+  `address_snapshot` TEXT NULL,
+  `delivery_text` LONGTEXT NULL,
+  `delivery_file` VARCHAR(255) NOT NULL DEFAULT '',
+  `created_at` DATETIME NOT NULL,
+  `paid_at` DATETIME NULL,
+  `shipped_at` DATETIME NULL,
+  `completed_at` DATETIME NULL,
+  `cancelled_at` DATETIME NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_order_no` (`order_no`),
+  KEY `idx_user` (`user_id`),
+  KEY `idx_product` (`product_id`),
+  KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 收货地址
+CREATE TABLE IF NOT EXISTS `store_addresses` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` INT UNSIGNED NOT NULL,
+  `name` VARCHAR(60) NOT NULL,
+  `phone` VARCHAR(40) NOT NULL DEFAULT '',
+  `region` VARCHAR(160) NOT NULL DEFAULT '',
+  `detail` VARCHAR(255) NOT NULL DEFAULT '',
+  `is_default` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 优惠券
+CREATE TABLE IF NOT EXISTS `store_coupons` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `code` VARCHAR(60) NOT NULL,
+  `type` ENUM('percent','fixed') NOT NULL DEFAULT 'fixed',
+  `value` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  `min_amount` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  `total` INT NOT NULL DEFAULT 0,
+  `used` INT UNSIGNED NOT NULL DEFAULT 0,
+  `status` TINYINT(1) NOT NULL DEFAULT 1,
+  `expires_at` DATETIME NULL,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_code` (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

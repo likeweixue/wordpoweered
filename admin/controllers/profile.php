@@ -9,6 +9,9 @@ use App\Core\Auth;
 use App\Core\Csrf;
 use App\Core\Database;
 use App\Models\User;
+use App\Models\StoreOrder;
+use App\Models\StoreAddress;
+use App\Models\StoreCoupon;
 
 $pageTitle = '我的';
 
@@ -162,9 +165,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['user']['security_settings'] = $fresh['security_settings'] ?? null;
             }
             flash('success', '安全设置已保存。');
+        } elseif ($action === 'add_address') {
+            $name = trim((string)($_POST['name'] ?? ''));
+            if ($name === '') {
+                flash('error', '请填写收货人。');
+            } else {
+                StoreAddress::create((int)$user['id'], [
+                    'name'       => $name,
+                    'phone'      => trim((string)($_POST['phone'] ?? '')),
+                    'region'     => trim((string)($_POST['region'] ?? '')),
+                    'detail'     => trim((string)($_POST['detail'] ?? '')),
+                    'is_default' => !empty($_POST['is_default']),
+                ]);
+                flash('success', '收货地址已添加。');
+            }
+        } elseif ($action === 'delete_address') {
+            StoreAddress::delete((int)($_POST['id'] ?? 0), (int)$user['id']);
+            flash('success', '收货地址已删除。');
         }
     }
     redirect('admin/index.php?page=profile');
+}
+
+// 买家中心数据
+$myOrders = [];
+$myAddresses = [];
+$availableCoupons = [];
+try {
+    $myOrders = StoreOrder::paginate(1, 50, 'all', ['user_id' => (int)$user['id']])['items'];
+    $myAddresses = StoreAddress::byUser((int)$user['id']);
+    foreach (StoreCoupon::all() as $cp) {
+        $expired = !empty($cp['expires_at']) && strtotime((string)$cp['expires_at']) < time();
+        $soldOut = (int)$cp['total'] > 0 && (int)$cp['used'] >= (int)$cp['total'];
+        if ((int)$cp['status'] === 1 && !$expired && !$soldOut) {
+            $availableCoupons[] = $cp;
+        }
+    }
+} catch (\Throwable $e) {
+    // 商店数据表可能尚未初始化
 }
 
 ob_start();
@@ -194,6 +232,9 @@ ob_start();
         <button type="button" class="theme-tab" data-panel="panel-devices" onclick="wp_switch_profile_tab(this)">登录设备</button>
         <button type="button" class="theme-tab" data-panel="panel-feed" onclick="wp_switch_profile_tab(this)">通知<?php if ($unreadCount > 0): ?><span class="tab-badge"><?php echo $unreadCount; ?></span><?php endif; ?></button>
         <button type="button" class="theme-tab" data-panel="panel-security" onclick="wp_switch_profile_tab(this)">安全</button>
+        <button type="button" class="theme-tab" data-panel="panel-orders" onclick="wp_switch_profile_tab(this)">订单</button>
+        <button type="button" class="theme-tab" data-panel="panel-coupons" onclick="wp_switch_profile_tab(this)">优惠券</button>
+        <button type="button" class="theme-tab" data-panel="panel-addresses" onclick="wp_switch_profile_tab(this)">地址</button>
     </div>
 
     <!-- 个人信息 -->
@@ -332,6 +373,100 @@ ob_start();
                 <button type="submit" class="btn btn-primary">保存安全设置</button>
                 <button type="button" class="btn btn-secondary" onclick="wp_open_edit_profile()">修改密码</button>
             </div>
+        </form>
+    </div>
+
+    <!-- 我的订单 -->
+    <div class="profile-panel" id="panel-orders" style="display:none;">
+        <?php if ($myOrders): ?>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>订单号</th><th>商品</th><th>金额</th><th>状态</th><th>下单时间</th></tr></thead>
+                <tbody>
+                <?php foreach ($myOrders as $o): ?>
+                    <tr>
+                        <td><code><?php echo e($o['order_no']); ?></code></td>
+                        <td><?php echo e($o['product_title']); ?> × <?php echo (int)$o['quantity']; ?></td>
+                        <td>¥<?php echo number_format((float)$o['amount'], 2); ?></td>
+                        <td><span class="badge <?php echo $o['status'] === 'completed' ? 'badge-green' : ($o['status'] === 'cancelled' ? 'badge-gray' : 'badge-orange'); ?>"><?php echo e(StoreOrder::label($o['status'])); ?></span></td>
+                        <td><?php echo e($o['created_at']); ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <div class="hint" style="margin-top:10px;">需要填写交易单号或查看发货内容？请打开<a href="<?php echo url('store'); ?>" target="_blank">商店</a>中的对应订单。</div>
+        <?php else: ?>
+            <div class="empty"><p>还没有订单。</p></div>
+        <?php endif; ?>
+    </div>
+
+    <!-- 优惠券 -->
+    <div class="profile-panel" id="panel-coupons" style="display:none;">
+        <?php if ($availableCoupons): ?>
+        <div class="coupon-grid">
+            <?php foreach ($availableCoupons as $cp): ?>
+                <div class="coupon-card">
+                    <div class="coupon-value">
+                        <?php if ($cp['type'] === 'percent'): ?>
+                            减 <?php echo e(rtrim(rtrim((string)$cp['value'], '0'), '.')); ?>%
+                        <?php else: ?>
+                            ¥<?php echo number_format((float)$cp['value'], 2); ?>
+                        <?php endif; ?>
+                    </div>
+                    <div class="coupon-info">
+                        <div class="coupon-code"><?php echo e($cp['code']); ?></div>
+                        <div class="coupon-meta">满 ¥<?php echo number_format((float)$cp['min_amount'], 2); ?> 可用<?php echo $cp['expires_at'] ? ' · ' . e(substr((string)$cp['expires_at'], 0, 10)) . ' 到期' : ''; ?></div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+        <div class="hint" style="margin-top:10px;">下单时在「优惠券码」输入框中填写券码即可使用。</div>
+        <?php else: ?>
+            <div class="empty"><p>暂无可领取的优惠券。</p></div>
+        <?php endif; ?>
+    </div>
+
+    <!-- 收货地址 -->
+    <div class="profile-panel" id="panel-addresses" style="display:none;">
+        <?php if ($myAddresses): ?>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>收货人</th><th>电话</th><th>地区</th><th>详细地址</th><th>操作</th></tr></thead>
+                <tbody>
+                <?php foreach ($myAddresses as $a): ?>
+                    <tr>
+                        <td><?php echo e($a['name']); ?><?php if ((int)$a['is_default'] === 1): ?> <span class="badge badge-green">默认</span><?php endif; ?></td>
+                        <td><?php echo e($a['phone']); ?></td>
+                        <td><?php echo e($a['region']); ?></td>
+                        <td><?php echo e($a['detail']); ?></td>
+                        <td>
+                            <form method="post" action="" style="display:inline;" onsubmit="return wp_confirm('删除该地址？')">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="action" value="delete_address">
+                                <input type="hidden" name="id" value="<?php echo $a['id']; ?>">
+                                <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php else: ?>
+            <div class="empty"><p>还没有收货地址。</p></div>
+        <?php endif; ?>
+        <form method="post" action="" style="margin-top:18px;">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="action" value="add_address">
+            <div class="form-row">
+                <div class="form-group"><label>收货人</label><input type="text" name="name" required></div>
+                <div class="form-group"><label>电话</label><input type="text" name="phone"></div>
+            </div>
+            <div class="form-group"><label>地区</label><input type="text" name="region" placeholder="省 / 市 / 区"></div>
+            <div class="form-group"><label>详细地址</label><input type="text" name="detail"></div>
+            <div class="form-group"><label class="checkbox"><input type="checkbox" name="is_default" value="1"> 设为默认地址</label></div>
+            <button type="submit" class="btn btn-primary">添加地址</button>
         </form>
     </div>
 </div>

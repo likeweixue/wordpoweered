@@ -30,6 +30,9 @@ function admin_icon(string $name): string
         'people'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3 0-6 1.5-6 4.5V19h12v-1.5C15 14.5 12 13 9 13zm7-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c.5 0 1 .1 1.5.2 1 .3 1.8.8 2.5 1.4.3-.5.5-1.1.5-1.6 0-2.6-2.5-4-5.5-4 .6 0 1 .4 1 1s-.4 1-1 1c.3 0 .6.1.9.2.2.4.3.8.3 1.3.1.3.2.5.2.8.2-.1.4-.3.6-.3z"/></svg>',
         'database' => '<svg viewBox="0 0 24 24" width="18" height="18"><ellipse fill="currentColor" cx="12" cy="5" rx="8" ry="3"/><path fill="currentColor" d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5c0 1.7-3.6 3-8 3s-8-1.3-8-3zm0 9v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7c0 1.7-3.6 3-8 3s-8-1.3-8-3z"/></svg>',
         'logout'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M5 3h9v2H5v14h9v2H5V3zm12 5l-1.4 1.4L18.2 12H9v2h9.2l-2.6 2.6L17 18l5-5-5-5z"/></svg>',
+        'store'    => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 4h16l1.5 5a3 3 0 0 1-2.9 3.8c-.9 0-1.7-.4-2.3-1a3 3 0 0 1-4.3 0 3 3 0 0 1-4.3 0 3 3 0 0 1-2.3 1A3 3 0 0 1 2.5 9L4 4zm1 9.7V20h14v-6.3a4.9 4.9 0 0 1-3-.9 4.9 4.9 0 0 1-6 0 4.9 4.9 0 0 1-3 .9z"/></svg>',
+        'cart'     => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 3h3l2.7 10.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L22 6H7.4L6.8 3.8A2 2 0 0 0 4.9 2H3v1z"/></svg>',
+        'gift'     => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M20 8h-3.2a2.8 2.8 0 0 0-4.8-2 2.8 2.8 0 0 0-4.8 2H4v4h2v8h12v-8h2V8zm-7-2a1 1 0 1 1 0 2h-2a1 1 0 1 1 0-2h2zM8 6a1 1 0 1 1 2 0H8zm3 14h-3v-6h3v6zm5 0h-3v-6h3v6z"/></svg>',
         'gear'     => admin_gear_svg(),
     ];
     return $icons[$name] ?? $icons['file'];
@@ -64,7 +67,7 @@ function admin_icon(string $name): string
             // 个人中心态：显示「我的」「仪表盘」「文章」；其他页显示完整菜单
             $renderNav = $nav;
             if (!empty($selfMode)) {
-                $simpleKeys = ['profile', 'dashboard', 'posts'];
+                $simpleKeys = ['profile', 'dashboard', 'posts', 'says'];
                 $filtered = [];
                 foreach ($nav as $group => $items) {
                     $kept = array_filter($items, fn($k) => in_array($k, $simpleKeys, true), ARRAY_FILTER_USE_KEY);

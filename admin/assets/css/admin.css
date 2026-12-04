@@ -1119,3 +1119,33 @@ button.theme-tab { border: none; background: none; font-family: inherit; line-he
     display: none; align-items: center; gap: 2px; margin-left: 4px;
 }
 #wp-bubble-toolbar .bubble-h-row.open { display: inline-flex; }
+
+/* ===== 商店后台 ===== */
+.stat-card .stat-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat-sub { font-size: 12px; color: #999; }
+.theme-tabs a.theme-tab { display: inline-flex; align-items: center; }
+
+.filter-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--cf-border);
+}
+.filter-bar form { margin: 0; }
+
+.inline-form {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 12px; margin-bottom: 16px;
+    background: #fafafa; border: 1px solid var(--cf-border); border-radius: 4px;
+}
+.inline-form input[type="text"], .inline-form select { height: 32px; }
+.checkbox-wrap { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 4px 0; }
+.order-detail { padding-top: 4px; }
+
+.coupon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.coupon-card {
+    display: flex; align-items: center; gap: 12px;
+    border: 1px dashed #f0a04b; background: #fffaf3; border-radius: 4px; padding: 12px 14px;
+}
+.coupon-value { font-size: 20px; font-weight: 700; color: #e07c1f; flex-shrink: 0; }
+.coupon-info { min-width: 0; }
+.coupon-code { font-size: 13px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, monospace; }
+.coupon-meta { font-size: 12px; color: #999; margin-top: 2px; }

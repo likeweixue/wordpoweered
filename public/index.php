@@ -14,6 +14,12 @@ use App\Models\Tag;
 use App\Models\Page;
 use App\Models\Menu;
 use App\Models\Comment;
+use App\Models\Product;
+use App\Models\StoreOrder;
+use App\Models\StoreCoupon;
+use App\Models\StoreAddress;
+use App\Models\Say;
+use App\Core\Auth;
 use App\Core\Markdown;
 use App\Core\Csrf;
 
@@ -54,6 +60,46 @@ function render_tag_archive(array $tag): void
     $archiveCategories = Category::all();
     render_template('header', ['pageTitle' => '标签：' . $tag['name']]);
     render_template('archive', compact('posts', 'pageNum', 'totalPages', 'tag', 'archiveCategories'));
+    render_template('footer');
+}
+
+// ===== 商店辅助 =====
+
+/** 计算商品售价（应用全场折扣） */
+function store_price_info(array $product): array
+{
+    $price = (float)$product['price'];
+    $enabled = setting('store_global_discount_enabled', '0') === '1';
+    $percent = (float)setting('store_global_discount', '0');
+    $final = ($enabled && $percent > 0) ? round($price * (1 - $percent / 100), 2) : $price;
+    $original = (float)$product['original_price'];
+    return [
+        'price'    => $final,
+        'original' => $original > $final ? $original : 0,
+        'discount' => $enabled && $percent > 0,
+    ];
+}
+
+/** 商店商品列表页 */
+function render_store_list(array $opts = []): void
+{
+    $pageNum = max(1, (int)($_GET['p'] ?? 1));
+    $search = trim((string)($_GET['q'] ?? ''));
+    $categoryId = isset($opts['category']) ? (int)$opts['category']['id'] : null;
+    $tagId = isset($opts['tag']) ? (int)$opts['tag']['id'] : null;
+    $result = Product::paginate($pageNum, 12, 'published', $categoryId, $search ?: null, ['tag_id' => $tagId]);
+    $products = $result['items'];
+    $totalPages = max(1, (int)ceil($result['total'] / 12));
+    $storeCategories = \App\Core\Database::fetchAll(
+        "SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.status = 'published') AS product_count
+         FROM product_categories c ORDER BY c.name ASC"
+    );
+    $storeTags = \App\Core\Database::fetchAll(
+        'SELECT t.* FROM product_tags t ORDER BY t.name ASC'
+    );
+    $title = $opts['title'] ?? '商店';
+    render_template('header', ['pageTitle' => $title]);
+    render_template('store', compact('products', 'pageNum', 'totalPages', 'storeCategories', 'storeTags', 'title', 'search', 'opts'));
     render_template('footer');
 }
 
@@ -259,17 +305,190 @@ if ($path === '/' || $path === '/index.php') {
     render_template('page', compact('page'));
     render_template('footer');
 
+} elseif ($path === '/store' || $path === '/store/') {
+    // 商店首页
+    render_store_list();
+
+} elseif (preg_match('#^/store/c/([^/]+)$#', $path, $m)) {
+    $cat = \App\Core\Database::fetch('SELECT * FROM product_categories WHERE slug = ? LIMIT 1', [rawurldecode($m[1])]);
+    if ($cat === null) {
+        http_response_code(404);
+        render_template('header', ['pageTitle' => '分类不存在']);
+        echo '<div class="container"><div class="not-found"><h2>404</h2><p>商品分类不存在。</p></div></div>';
+        render_template('footer');
+    } else {
+        render_store_list(['category' => $cat, 'title' => $cat['name']]);
+    }
+
+} elseif (preg_match('#^/store/t/([^/]+)$#', $path, $m)) {
+    $tg = \App\Core\Database::fetch('SELECT * FROM product_tags WHERE slug = ? LIMIT 1', [rawurldecode($m[1])]);
+    if ($tg === null) {
+        http_response_code(404);
+        render_template('header', ['pageTitle' => '标签不存在']);
+        echo '<div class="container"><div class="not-found"><h2>404</h2><p>商品标签不存在。</p></div></div>';
+        render_template('footer');
+    } else {
+        render_store_list(['tag' => $tg, 'title' => '标签：' . $tg['name']]);
+    }
+
+} elseif (preg_match('#^/store/p/([^/]+)$#', $path, $m)) {
+    // 商品详情
+    $product = Product::findBySlug(rawurldecode($m[1]));
+    if ($product === null) {
+        http_response_code(404);
+        render_template('header', ['pageTitle' => '商品不存在']);
+        echo '<div class="container"><div class="not-found"><h2>404</h2><p>商品不存在或已下架。</p><a href="' . url('store') . '">返回商店</a></div></div>';
+        render_template('footer');
+    } else {
+        $productTags = Product::tags((int)$product['id']);
+        $priceInfo = store_price_info($product);
+        render_template('header', ['pageTitle' => $product['title']]);
+        render_template('store-product', compact('product', 'productTags', 'priceInfo'));
+        render_template('footer');
+    }
+
+} elseif (preg_match('#^/store/checkout/([^/]+)$#', $path, $m)) {
+    // 下单
+    $product = Product::findBySlug(rawurldecode($m[1]));
+    if ($product === null) {
+        http_response_code(404);
+        render_template('header', ['pageTitle' => '商品不存在']);
+        echo '<div class="container"><div class="not-found"><h2>404</h2><p>商品不存在或已下架。</p></div></div>';
+        render_template('footer');
+    } elseif (!Auth::check()) {
+        redirect('admin/login.php?redirect=' . rawurlencode('store/checkout/' . $product['slug']));
+    } else {
+        $userId = (int)Auth::id();
+        $me = \App\Core\Database::fetch('SELECT store_status FROM users WHERE id = ? LIMIT 1', [$userId]);
+        if ($me && $me['store_status'] === 'blocked') {
+            render_template('header', ['pageTitle' => '无法下单']);
+            echo '<div class="container"><div class="not-found"><h2>无法下单</h2><p>你的账号已被限制购买，请联系站长。</p></div></div>';
+            render_template('footer');
+        } else {
+            $error = '';
+            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                if (!\App\Core\Csrf::verify($_POST['_token'] ?? '')) {
+                    $error = '会话已过期，请重试。';
+                } else {
+                    $priceInfo = store_price_info($product);
+                    $qty = max(1, (int)($_POST['quantity'] ?? 1));
+                    $amount = round($priceInfo['price'] * $qty, 2);
+                    $discount = 0.0;
+                    $couponId = null;
+                    $couponCode = trim((string)($_POST['coupon_code'] ?? ''));
+                    if ($couponCode !== '') {
+                        $coupon = StoreCoupon::findUsable($couponCode);
+                        if ($coupon === null) {
+                            $error = '优惠券无效或已过期。';
+                        } else {
+                            $discount = StoreCoupon::discountFor($coupon, $amount);
+                            if ($discount <= 0) {
+                                $error = '该优惠券未达到最低消费。';
+                            } else {
+                                $couponId = (int)$coupon['id'];
+                            }
+                        }
+                    }
+                    if ($error === '') {
+                        $addressSnapshot = '';
+                        $addressId = (int)($_POST['address_id'] ?? 0);
+                        if ($addressId > 0) {
+                            $addr = StoreAddress::find($addressId);
+                            if ($addr && (int)$addr['user_id'] === $userId) {
+                                $addressSnapshot = StoreAddress::snapshot($addr);
+                            }
+                        }
+                        if (!empty($_POST['buyer_note'])) {
+                            $buyerNote = mb_substr(trim((string)$_POST['buyer_note']), 0, 500);
+                        } else {
+                            $buyerNote = '';
+                        }
+                        $orderId = StoreOrder::create([
+                            'user_id'          => $userId,
+                            'product_id'       => (int)$product['id'],
+                            'product_title'    => $product['title'],
+                            'product_cover'    => $product['cover'],
+                            'quantity'         => $qty,
+                            'amount'           => max(0, $amount - $discount),
+                            'coupon_id'        => $couponId,
+                            'discount_amount'  => $discount,
+                            'status'           => 'pending',
+                            'buyer_note'       => $buyerNote,
+                            'address_snapshot' => $addressSnapshot,
+                        ]);
+                        $created = StoreOrder::find($orderId);
+                        redirect('store/order/' . $created['order_no']);
+                    }
+                }
+            }
+            $priceInfo = store_price_info($product);
+            $addresses = StoreAddress::byUser($userId);
+            render_template('header', ['pageTitle' => '确认下单']);
+            render_template('store-checkout', compact('product', 'priceInfo', 'addresses', 'error'));
+            render_template('footer');
+        }
+    }
+
+} elseif (preg_match('#^/store/order/([^/]+)$#', $path, $m)) {
+    // 订单详情 / 填写交易单号
+    $order = StoreOrder::findByNo(rawurldecode($m[1]));
+    $isOwner = $order && Auth::check() && (int)$order['user_id'] === (int)Auth::id();
+    if ($order === null || !($isOwner || Auth::isAdmin())) {
+        http_response_code(404);
+        render_template('header', ['pageTitle' => '订单不存在']);
+        echo '<div class="container"><div class="not-found"><h2>404</h2><p>订单不存在或无权查看。</p></div></div>';
+        render_template('footer');
+    } else {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && \App\Core\Csrf::verify($_POST['_token'] ?? '')) {
+            $act = $_POST['action'] ?? '';
+            if ($act === 'trade_no' && in_array($order['status'], ['pending'], true)) {
+                $tradeNo = mb_substr(trim((string)($_POST['trade_no'] ?? '')), 0, 160);
+                StoreOrder::update((int)$order['id'], ['trade_no' => $tradeNo]);
+                flash('success', '交易单号已提交，等待站长核实。');
+            } elseif ($act === 'cancel' && $isOwner && in_array($order['status'], ['pending', 'paid'], true)) {
+                StoreOrder::update((int)$order['id'], ['status' => 'cancelled', 'cancelled_at' => date('Y-m-d H:i:s')]);
+                flash('success', '订单已取消。');
+            }
+            redirect('store/order/' . $order['order_no']);
+        }
+        $order = StoreOrder::findByNo(rawurldecode($m[1]));
+        render_template('header', ['pageTitle' => '订单 ' . $order['order_no']]);
+        render_template('store-order', compact('order'));
+        render_template('footer');
+    }
+
 } elseif ($path === '/says') {
-    // 说说
+    // 说说（全站）
     $perPage = 20;
     $pageNum = max(1, (int)($_GET['p'] ?? 1));
-    $result = \App\Models\Say::paginate($pageNum, $perPage);
+    $result = Say::paginate($pageNum, $perPage);
     $says = $result['items'];
     $totalPages = max(1, (int)ceil($result['total'] / $perPage));
 
     render_template('header', ['pageTitle' => '说说']);
     render_template('says', compact('says', 'pageNum', 'totalPages'));
     render_template('footer');
+
+} elseif (preg_match('#^/says/([^/]+)$#', $path, $m)) {
+    // 说说（按用户）
+    $username = rawurldecode($m[1]);
+    $author = \App\Core\Database::fetch('SELECT id, username, nickname, avatar FROM users WHERE username = ? LIMIT 1', [$username]);
+    if ($author === null) {
+        http_response_code(404);
+        render_template('header', ['pageTitle' => '用户不存在']);
+        echo '<div class="container"><div class="not-found"><h2>404</h2><p>用户不存在。</p></div></div>';
+        render_template('footer');
+    } else {
+        $perPage = 20;
+        $pageNum = max(1, (int)($_GET['p'] ?? 1));
+        $result = Say::paginate($pageNum, $perPage, ['author_id' => (int)$author['id']]);
+        $says = $result['items'];
+        $totalPages = max(1, (int)ceil($result['total'] / $perPage));
+        $sayAuthor = $author;
+        render_template('header', ['pageTitle' => ($author['nickname'] ?: $author['username']) . ' 的说说']);
+        render_template('says', compact('says', 'pageNum', 'totalPages', 'sayAuthor'));
+        render_template('footer');
+    }
 
 } elseif ($path === '/search') {
     // 搜索

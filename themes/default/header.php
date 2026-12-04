@@ -48,6 +48,9 @@ $grayMode = setting('theme_' . $themeSlug . '_gray_mode', '0') === '1';
             <span class="brand-text"><?php echo e($currentSiteName); ?></span>
         </a>
         <nav class="main-nav" id="main-nav">
+            <?php if (setting('store_show_nav', '1') === '1'): ?>
+                <a href="<?php echo url('store'); ?>">商店</a>
+            <?php endif; ?>
             <?php foreach ($menuItems as $item): ?>
                 <?php if (empty($item['children'])): ?>
                     <a href="<?php echo e($item['url']); ?>" target="<?php echo e($item['target']); ?>"><?php echo e($item['title']); ?></a>
