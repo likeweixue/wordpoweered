@@ -333,4 +333,17 @@ CREATE TABLE IF NOT EXISTS `store_aftersales` (
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 售后留言 / 进度时间线
+CREATE TABLE IF NOT EXISTS `store_aftersale_logs` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `aftersale_id` INT UNSIGNED NOT NULL,
+  `author_id` INT UNSIGNED NULL,
+  `role` VARCHAR(20) NOT NULL DEFAULT 'user',
+  `type` VARCHAR(20) NOT NULL DEFAULT 'message',
+  `content` TEXT NULL,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_aftersale` (`aftersale_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;

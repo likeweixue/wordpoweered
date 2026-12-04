@@ -1182,8 +1182,41 @@ button.theme-tab { border: none; background: none; font-family: inherit; line-he
 
 /* ===== 概述：许可证内容 ===== */
 .license-text {
-    max-height: 320px; overflow: auto; margin: 0;
-    padding: 14px 16px; background: #fafafa; border: 1px solid var(--cf-border); border-radius: 4px;
+    margin: 0;
+    padding: 16px 18px; background: #fafafa; border: 1px solid var(--cf-border); border-radius: 2px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.7; color: #444;
     white-space: pre-wrap; word-break: break-word;
+}
+
+/* ===== 弹窗圆角 2px ===== */
+.wp-modal-2 { border-radius: 2px; }
+.wp-modal-2 .modal-footer { border-radius: 0 0 2px 2px; }
+
+/* ===== 售后：进度时间线 ===== */
+.as-section-title { font-size: 14px; font-weight: 700; margin: 4px 0 12px; }
+.as-timeline { position: relative; padding-left: 18px; margin-bottom: 8px; }
+.as-timeline::before {
+    content: ''; position: absolute; left: 4px; top: 6px; bottom: 6px;
+    width: 1px; background: #e5e5e5;
+}
+.as-timeline-item { position: relative; padding-bottom: 14px; }
+.as-dot {
+    position: absolute; left: -18px; top: 5px;
+    width: 9px; height: 9px; border-radius: 50%; background: #c9c9c9;
+    box-shadow: 0 0 0 2px #fff;
+}
+.as-timeline-item.is-progress .as-dot { background: var(--cf-primary); }
+.as-log-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #777; }
+.as-log-author { font-weight: 600; color: var(--cf-text); }
+.as-log-time { margin-left: auto; color: #aaa; }
+.as-log-content {
+    margin-top: 4px; font-size: 13px; line-height: 1.7; color: #333;
+    background: #fafafa; border: 1px solid var(--cf-border); border-radius: 2px; padding: 8px 10px;
+}
+.as-timeline-item.is-progress .as-log-content { background: #f5f8ff; border-color: #dbe5f8; }
+
+/* 个人中心发货内容面板 */
+.store-delivery-text {
+    white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.8;
+    background: #fafafa; border: 1px solid var(--cf-border); border-radius: 2px; padding: 12px 14px;
 }

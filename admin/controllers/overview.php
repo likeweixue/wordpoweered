@@ -12,8 +12,9 @@ ob_start();
 <div class="card">
     <div class="card-header">
         <span class="card-title">关于系统</span>
-        <button type="button" class="btn btn-sm btn-secondary" onclick="wp_toggle_panel('license-panel')">许可证</button>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="wp_toggle_license()" id="license-toggle-btn">许可证</button>
     </div>
+    <div id="overview-table">
     <table class="data-table">
         <tbody>
             <tr><td style="width:140px;">系统名称</td><td>Wordpowered</td></tr>
@@ -41,7 +42,8 @@ ob_start();
             </tr>
         </tbody>
     </table>
-    <div id="license-panel" style="display:none; margin-top:16px;">
+    </div>
+    <div id="license-panel" style="display:none;">
         <div class="hint" style="margin-bottom:8px;">本项目基于 MIT 许可证开源。</div>
         <pre class="license-text">MIT License
 

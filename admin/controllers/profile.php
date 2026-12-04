@@ -183,6 +183,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'delete_address') {
             StoreAddress::delete((int)($_POST['id'] ?? 0), (int)$user['id']);
             flash('success', '收货地址已删除。');
+        } elseif ($action === 'add_aftersale_message') {
+            $ticketId = (int)($_POST['id'] ?? 0);
+            $content = trim((string)($_POST['content'] ?? ''));
+            $ticket = $ticketId > 0 ? StoreAftersale::find($ticketId) : null;
+            if ($content === '') {
+                flash('error', '请填写留言内容。');
+            } elseif (!$ticket || (int)$ticket['user_id'] !== (int)$user['id']) {
+                flash('error', '未找到该售后工单。');
+            } else {
+                StoreAftersale::addLog($ticketId, [
+                    'author_id' => (int)$user['id'],
+                    'role'      => 'user',
+                    'type'      => 'message',
+                    'content'   => mb_substr($content, 0, 1000),
+                ]);
+                flash('success', '留言已发送。');
+            }
+            redirect('admin/index.php?page=profile&open_aftersale=' . $ticketId);
         } elseif ($action === 'add_aftersale') {
             $orderId = (int)($_POST['order_id'] ?? 0);
             $content = trim((string)($_POST['content'] ?? ''));
@@ -210,11 +228,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $myOrders = [];
 $myAddresses = [];
 $myTickets = [];
+$openAftersale = null;
+$openAftersaleLogs = [];
 $availableCoupons = [];
 try {
     $myOrders = StoreOrder::paginate(1, 50, 'all', ['user_id' => (int)$user['id']])['items'];
     $myAddresses = StoreAddress::byUser((int)$user['id']);
     $myTickets = StoreAftersale::byUser((int)$user['id']);
+    $openAftersaleId = (int)($_GET['open_aftersale'] ?? 0);
+    if ($openAftersaleId > 0) {
+        $ticket = StoreAftersale::find($openAftersaleId);
+        if ($ticket && (int)$ticket['user_id'] === (int)$user['id']) {
+            $openAftersale = $ticket;
+            $openAftersaleLogs = StoreAftersale::logs($openAftersaleId);
+        }
+    }
     foreach (StoreCoupon::all() as $cp) {
         $expired = !empty($cp['expires_at']) && strtotime((string)$cp['expires_at']) < time();
         $soldOut = (int)$cp['total'] > 0 && (int)$cp['used'] >= (int)$cp['total'];
@@ -406,13 +434,38 @@ ob_start();
                 <thead><tr><th>订单号</th><th>商品</th><th>金额</th><th>状态</th><th>下单时间</th><th>操作</th></tr></thead>
                 <tbody>
                 <?php foreach ($myOrders as $o): ?>
+                    <?php
+                    $orderPayload = [
+                        'order_no'   => $o['order_no'],
+                        'title'      => $o['product_title'],
+                        'quantity'   => (int)$o['quantity'],
+                        'amount'     => number_format((float)$o['amount'], 2, '.', ''),
+                        'status'     => StoreOrder::label($o['status']),
+                        'created_at' => $o['created_at'],
+                        'address'    => (string)($o['address_snapshot'] ?? ''),
+                        'trade_no'   => (string)($o['trade_no'] ?? ''),
+                        'note'       => (string)($o['buyer_note'] ?? ''),
+                        'discount'   => number_format((float)$o['discount_amount'], 2, '.', ''),
+                    ];
+                    $deliveryPayload = [
+                        'order_no' => $o['order_no'],
+                        'title'    => $o['product_title'],
+                        'text'     => (string)($o['delivery_text'] ?? ''),
+                        'file'     => (string)($o['delivery_file'] ?? ''),
+                    ];
+                    ?>
                     <tr>
                         <td><code><?php echo e($o['order_no']); ?></code></td>
                         <td><?php echo e($o['product_title']); ?> × <?php echo (int)$o['quantity']; ?></td>
                         <td>¥<?php echo number_format((float)$o['amount'], 2); ?></td>
                         <td><span class="badge <?php echo $o['status'] === 'completed' ? 'badge-green' : ($o['status'] === 'cancelled' ? 'badge-gray' : 'badge-orange'); ?>"><?php echo e(StoreOrder::label($o['status'])); ?></span></td>
                         <td><?php echo e($o['created_at']); ?></td>
-                        <td><a href="<?php echo url('store/order/' . rawurlencode($o['order_no'])); ?>" target="_blank" class="btn btn-sm btn-secondary">查看详情</a></td>
+                        <td class="actions">
+                            <button type="button" class="btn btn-sm btn-secondary" data-order="<?php echo e(json_encode($orderPayload, JSON_UNESCAPED_UNICODE)); ?>" onclick="wp_open_order_modal(this)">详情</button>
+                            <?php if (in_array($o['status'], ['shipped', 'completed'], true)): ?>
+                                <button type="button" class="btn btn-sm btn-primary" data-delivery="<?php echo e(json_encode($deliveryPayload, JSON_UNESCAPED_UNICODE)); ?>" onclick="wp_open_delivery_modal(this)">发货内容</button>
+                            <?php endif; ?>
+                        </td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -497,15 +550,16 @@ ob_start();
         <?php if ($myTickets): ?>
         <div class="table-wrap">
             <table class="data-table">
-                <thead><tr><th>订单号</th><th>商品</th><th>问题描述</th><th>状态</th><th>提交时间</th></tr></thead>
+                <thead><tr><th>订单号</th><th>商品</th><th>问题描述</th><th>状态</th><th>提交时间</th><th>操作</th></tr></thead>
                 <tbody>
                 <?php foreach ($myTickets as $t): ?>
                     <tr>
-                        <td><code><?php echo e($t['order_no']); ?></code></td>
+                        <td><a href="<?php echo url('admin/index.php?page=profile&open_aftersale=' . $t['id']); ?>"><code><?php echo e($t['order_no']); ?></code></a></td>
                         <td><?php echo e($t['product_title']); ?></td>
                         <td style="max-width:320px; white-space:pre-wrap;"><?php echo e($t['content']); ?></td>
                         <td><span class="badge <?php echo StoreAftersale::STATUS_BADGES[$t['status']] ?? 'badge-gray'; ?>"><?php echo e(StoreAftersale::label($t['status'])); ?></span></td>
                         <td><?php echo e($t['created_at']); ?></td>
+                        <td class="actions"><a href="<?php echo url('admin/index.php?page=profile&open_aftersale=' . $t['id']); ?>" class="btn btn-sm btn-secondary">详情</a></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -534,6 +588,97 @@ ob_start();
         </form>
     </div>
 </div>
+
+<!-- 订单详情面板 -->
+<div class="modal-overlay" id="order-detail-modal" style="display:none;">
+    <div class="modal wp-modal-2" style="width:520px;">
+        <div class="modal-header">
+            <span class="card-title">订单详情</span>
+            <button type="button" class="modal-close" onclick="wp_close_modal('order-detail-modal')">×</button>
+        </div>
+        <div class="modal-body" id="order-detail-body"></div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="wp_close_modal('order-detail-modal')">关闭</button>
+        </div>
+    </div>
+</div>
+
+<!-- 发货内容面板 -->
+<div class="modal-overlay" id="delivery-modal" style="display:none;">
+    <div class="modal wp-modal-2" style="width:520px;">
+        <div class="modal-header">
+            <span class="card-title">发货内容</span>
+            <button type="button" class="modal-close" onclick="wp_close_modal('delivery-modal')">×</button>
+        </div>
+        <div class="modal-body" id="delivery-modal-body"></div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="wp_close_modal('delivery-modal')">关闭</button>
+        </div>
+    </div>
+</div>
+
+<?php if ($openAftersale): ?>
+<!-- 售后详情面板 -->
+<div class="modal-overlay" id="aftersale-modal">
+    <div class="modal wp-modal-2" style="width:560px;">
+        <div class="modal-header">
+            <span class="card-title">售后详情 · <code><?php echo e($openAftersale['order_no']); ?></code></span>
+            <a href="<?php echo url('admin/index.php?page=profile#panel-aftersales'); ?>" class="modal-close">×</a>
+        </div>
+        <div class="modal-body">
+            <table class="data-table" style="margin-bottom:16px;">
+                <tbody>
+                    <tr><td style="width:96px; font-weight:600;">订单号</td><td><code><?php echo e($openAftersale['order_no']); ?></code></td></tr>
+                    <tr><td style="font-weight:600;">商品</td><td><?php echo e($openAftersale['product_title']); ?></td></tr>
+                    <tr><td style="font-weight:600;">状态</td><td><span class="badge <?php echo StoreAftersale::STATUS_BADGES[$openAftersale['status']] ?? 'badge-gray'; ?>"><?php echo e(StoreAftersale::label($openAftersale['status'])); ?></span></td></tr>
+                    <tr><td style="font-weight:600;">问题描述</td><td style="white-space:pre-wrap;"><?php echo e($openAftersale['content']); ?></td></tr>
+                    <tr><td style="font-weight:600;">提交时间</td><td><?php echo e($openAftersale['created_at']); ?></td></tr>
+                </tbody>
+            </table>
+
+            <h4 class="as-section-title">进度与留言</h4>
+            <?php if ($openAftersaleLogs): ?>
+            <div class="as-timeline">
+                <?php foreach ($openAftersaleLogs as $log): ?>
+                    <div class="as-timeline-item <?php echo $log['type'] === 'progress' ? 'is-progress' : ''; ?>">
+                        <span class="as-dot"></span>
+                        <div class="as-log-head">
+                            <span class="as-log-author"><?php echo $log['role'] === 'admin' ? '管理员' : '我'; ?></span>
+                            <?php if ($log['type'] === 'progress'): ?><span class="badge badge-blue">进度</span><?php endif; ?>
+                            <span class="as-log-time"><?php echo e($log['created_at']); ?></span>
+                        </div>
+                        <div class="as-log-content"><?php echo nl2br(e($log['content'])); ?></div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <?php else: ?>
+                <div class="hint" style="margin-bottom:14px;">还没有进度记录，管理员处理后会显示在这里。</div>
+            <?php endif; ?>
+
+            <form method="post" action="" style="margin-top:14px;">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="action" value="add_aftersale_message">
+                <input type="hidden" name="id" value="<?php echo (int)$openAftersale['id']; ?>">
+                <div class="form-group">
+                    <label>继续留言</label>
+                    <textarea name="content" rows="3" placeholder="补充说明或追问" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">发送留言</button>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <a href="<?php echo url('admin/index.php?page=profile#panel-aftersales'); ?>" class="btn btn-secondary">关闭</a>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var tab = document.querySelector('.profile-tabs .theme-tab[data-panel="panel-aftersales"]');
+    if (tab && window.wp_switch_profile_tab) { wp_switch_profile_tab(tab); }
+});
+</script>
+<?php endif; ?>
+
 <div class="modal-overlay" id="edit-profile-modal" style="display:none;">
     <div class="modal" style="width:480px;">
         <div class="modal-header">

@@ -119,4 +119,33 @@ class StoreAftersale
             [$userId]
         );
     }
+
+    /** 工单的留言与进度记录 */
+    public static function logs(int $aftersaleId): array
+    {
+        return Database::fetchAll(
+            'SELECT l.*, u.nickname AS author_name, u.username AS author_username
+             FROM store_aftersale_logs l LEFT JOIN users u ON l.author_id = u.id
+             WHERE l.aftersale_id = ?
+             ORDER BY l.created_at ASC, l.id ASC',
+            [$aftersaleId]
+        );
+    }
+
+    /** 追加留言或进度节点 */
+    public static function addLog(int $aftersaleId, array $data): int
+    {
+        $id = Database::insert(
+            'INSERT INTO store_aftersale_logs (aftersale_id, author_id, role, type, content, created_at) VALUES (?, ?, ?, ?, ?, NOW())',
+            [
+                $aftersaleId,
+                $data['author_id'] ?? null,
+                ($data['role'] ?? 'user') === 'admin' ? 'admin' : 'user',
+                ($data['type'] ?? 'message') === 'progress' ? 'progress' : 'message',
+                (string)($data['content'] ?? ''),
+            ]
+        );
+        Database::execute('UPDATE store_aftersales SET updated_at = NOW() WHERE id = ?', [$aftersaleId]);
+        return $id;
+    }
 }

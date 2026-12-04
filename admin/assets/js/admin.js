@@ -70,6 +70,71 @@ function wp_toggle_panel(id) {
     }
 }
 
+// 弹窗显隐
+function wp_close_modal(id) {
+    var el = document.getElementById(id);
+    if (el) { el.style.display = 'none'; }
+}
+
+// 概述：信息表格 与 许可证 切换
+function wp_toggle_license() {
+    var table = document.getElementById('overview-table');
+    var panel = document.getElementById('license-panel');
+    var btn = document.getElementById('license-toggle-btn');
+    if (!table || !panel) { return; }
+    var showingLicense = panel.style.display !== 'none';
+    panel.style.display = showingLicense ? 'none' : '';
+    table.style.display = showingLicense ? '' : 'none';
+    if (btn) { btn.textContent = showingLicense ? '许可证' : '返回'; }
+}
+
+function wp_esc_html(str) {
+    return String(str === null || str === undefined ? '' : str).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+}
+
+// 个人中心：订单详情面板
+function wp_open_order_modal(btn) {
+    var d;
+    try { d = JSON.parse(btn.getAttribute('data-order') || '{}'); } catch (e) { return; }
+    var rows = [
+        ['订单号', '<code>' + wp_esc_html(d.order_no) + '</code>'],
+        ['商品', wp_esc_html(d.title) + ' × ' + wp_esc_html(d.quantity)],
+        ['金额', '¥' + wp_esc_html(d.amount) + (parseFloat(d.discount) > 0 ? '（已优惠 ¥' + wp_esc_html(d.discount) + '）' : '')],
+        ['状态', wp_esc_html(d.status)],
+        ['下单时间', wp_esc_html(d.created_at)],
+        ['交易单号', d.trade_no ? '<code>' + wp_esc_html(d.trade_no) + '</code>' : '未填写'],
+        ['收货信息', d.address ? wp_esc_html(d.address) : '未填写'],
+        ['买家备注', d.note ? wp_esc_html(d.note) : '无']
+    ];
+    var html = '<table class="data-table"><tbody>';
+    rows.forEach(function (r) {
+        html += '<tr><td style="width:96px; font-weight:600;">' + r[0] + '</td><td>' + r[1] + '</td></tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('order-detail-body').innerHTML = html;
+    document.getElementById('order-detail-modal').style.display = 'flex';
+}
+
+// 个人中心：发货内容面板
+function wp_open_delivery_modal(btn) {
+    var d;
+    try { d = JSON.parse(btn.getAttribute('data-delivery') || '{}'); } catch (e) { return; }
+    var html = '<div class="hint" style="margin-bottom:10px;">订单 ' + wp_esc_html(d.order_no) + ' · ' + wp_esc_html(d.title) + '</div>';
+    if (d.text) {
+        html += '<div class="store-delivery-text">' + wp_esc_html(d.text).replace(/\n/g, '<br>') + '</div>';
+    }
+    if (d.file) {
+        html += '<p style="margin-top:12px;"><a href="' + wp_esc_html(d.file) + '" target="_blank" class="btn btn-sm btn-primary">下载附件</a></p>';
+    }
+    if (!d.text && !d.file) {
+        html += '<div class="hint">站长还未填写发货内容，请联系站长。</div>';
+    }
+    document.getElementById('delivery-modal-body').innerHTML = html;
+    document.getElementById('delivery-modal').style.display = 'flex';
+}
+
 // 当前语法模式（rich / markdown / bbcode / yitext）
 var wp_current_mode = 'rich';
 

@@ -74,17 +74,9 @@ $payNote = (string)setting('store_pay_note', '');
             </div>
 
         <?php elseif (in_array($order['status'], ['shipped', 'completed'], true)): ?>
-            <div class="store-delivery">
-                <h2>发货内容</h2>
-                <?php if (!empty($order['delivery_text'])): ?>
-                    <div class="store-delivery-text"><?php echo nl2br(e($order['delivery_text'])); ?></div>
-                <?php endif; ?>
-                <?php if (!empty($order['delivery_file'])): ?>
-                    <p><a href="<?php echo e(url($order['delivery_file'])); ?>" target="_blank" class="btn-buy">下载附件</a></p>
-                <?php endif; ?>
-                <?php if (empty($order['delivery_text']) && empty($order['delivery_file'])): ?>
-                    <p class="store-hint">站长还未填写发货内容，请联系站长。</p>
-                <?php endif; ?>
+            <div class="store-pay-box">
+                <h2>已发货</h2>
+                <p class="store-hint">站长已发货，请前往「个人中心 → 订单 → 发货内容」查看发货信息与附件。</p>
             </div>
 
         <?php elseif ($order['status'] === 'cancelled'): ?>
