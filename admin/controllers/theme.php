@@ -78,6 +78,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     $settings['images'] = $imgs;
                 }
+                if ($type === 'timeline' && isset($settings['items']) && is_array($settings['items'])) {
+                    $allowedDirs = ['vertical-down', 'vertical-up', 'horizontal-left', 'horizontal-right'];
+                    if (!in_array($settings['direction'] ?? '', $allowedDirs, true)) {
+                        $settings['direction'] = 'vertical-down';
+                    }
+                    $items = [];
+                    foreach ($settings['items'] as $item) {
+                        if (!is_array($item)) {
+                            continue;
+                        }
+                        $date = trim((string)($item['date'] ?? ''));
+                        $title = trim((string)($item['title'] ?? ''));
+                        $content = trim((string)($item['content'] ?? ''));
+                        if ($date === '' && $title === '' && $content === '') {
+                            continue;
+                        }
+                        $items[] = ['date' => $date, 'title' => $title, 'content' => $content];
+                    }
+                    $settings['items'] = $items;
+                }
                 $clean[] = [
                     'id'       => !empty($m['id']) ? (string)$m['id'] : ($type . '-' . substr(md5(uniqid('', true)), 0, 6)),
                     'type'     => $type,

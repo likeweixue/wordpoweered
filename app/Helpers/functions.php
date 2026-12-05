@@ -336,6 +336,7 @@ if (!function_exists('wp_home_module_types')) {
             'waterfall' => '瀑布流',
             'comments'  => '显示评论',
             'tags'      => '标签滚动',
+            'timeline'  => '时间线',
             'footer'    => '底栏',
         ];
     }
@@ -435,6 +436,11 @@ if (!function_exists('wp_home_module_defaults')) {
             'show_all' => 0,
         ]];
         $modules[] = ['id' => 'tags-1', 'type' => 'tags', 'settings' => []];
+        $modules[] = ['id' => 'timeline-1', 'type' => 'timeline', 'settings' => [
+            'title'     => '时间线',
+            'direction' => 'vertical-down',
+            'items'     => [],
+        ]];
         if ($showFooter) {
             $modules[] = ['id' => 'footer', 'type' => 'footer', 'settings' => [
                 'menu_id'   => (string)setting($key . 'footer_menu', ''),

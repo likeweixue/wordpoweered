@@ -17,7 +17,7 @@ $currentSiteName = setting('site_name', 'Wordpowered');
             <?php if ((string)setting('site_logo', '') !== ''): ?>
                 <img src="<?php echo e(setting('site_logo')); ?>" alt="<?php echo e($currentSiteName); ?>" class="brand-logo">
             <?php else: ?>
-                <span class="brand-mark">W</span>
+                <img src="<?php echo url('themes/default/logo.svg'); ?>" alt="<?php echo e($currentSiteName); ?>" class="brand-mark">
             <?php endif; ?>
             <span class="brand-text"><?php echo e($currentSiteName); ?></span>
         </a>

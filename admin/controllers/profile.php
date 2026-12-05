@@ -22,8 +22,13 @@ $isStoreView = ($view === 'store');
 
 $user = User::find(Auth::id()) ?: Auth::user();
 
-// 顶栏「写文章」按钮
-$topbarAction = '<a href="' . url('admin/index.php?page=post_edit&self=1') . '" class="btn btn-sm btn-primary">+ 写文章</a>';
+// 顶栏按钮：商店视图用「新建地址 / 新建工单」，其余用「写文章」
+if ($isStoreView) {
+    $topbarAction = '<button type="button" class="btn btn-sm btn-primary" id="store-new-address-btn" style="display:none;" onclick="wp_open_modal(\'address-modal\')">新建地址</button>'
+        . '<button type="button" class="btn btn-sm btn-primary" id="store-new-ticket-btn" style="display:none;" onclick="wp_open_modal(\'aftersale-modal\')">新建工单</button>';
+} else {
+    $topbarAction = '<a href="' . url('admin/index.php?page=post_edit&self=1') . '" class="btn btn-sm btn-primary">+ 写文章</a>';
+}
 
 // 通知设置默认值
 $notifyOptions = [
@@ -549,18 +554,33 @@ ob_start();
         <?php else: ?>
             <div class="empty"><p>还没有收货地址。</p></div>
         <?php endif; ?>
-        <form method="post" action="" style="margin-top:18px;">
-            <?php echo csrf_field(); ?>
-            <input type="hidden" name="action" value="add_address">
-            <div class="form-row">
-                <div class="form-group"><label>收货人</label><input type="text" name="name" required></div>
-                <div class="form-group"><label>电话</label><input type="text" name="phone"></div>
+    </div>
+
+    <!-- 新建地址 -->
+    <div class="modal-overlay" id="address-modal" style="display:none;">
+        <div class="modal" style="width:520px;">
+            <div class="modal-header">
+                <span class="card-title">新建地址</span>
+                <button type="button" class="modal-close" onclick="wp_close_modal('address-modal')">×</button>
             </div>
-            <div class="form-group"><label>地区</label><input type="text" name="region" placeholder="省 / 市 / 区"></div>
-            <div class="form-group"><label>详细地址</label><input type="text" name="detail"></div>
-            <div class="form-group"><label class="switch-field"><span class="switch-field-label">设为默认地址</span><span class="switch"><input type="checkbox" name="is_default" value="1"><span class="switch-track"></span></span></label></div>
-            <button type="submit" class="btn btn-primary">添加地址</button>
-        </form>
+            <form method="post" action="">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="action" value="add_address">
+                <div class="modal-body">
+                    <div class="form-row">
+                        <div class="form-group"><label>收货人</label><input type="text" name="name" required></div>
+                        <div class="form-group"><label>电话</label><input type="text" name="phone"></div>
+                    </div>
+                    <div class="form-group"><label>地区</label><input type="text" name="region" placeholder="省 / 市 / 区"></div>
+                    <div class="form-group"><label>详细地址</label><input type="text" name="detail"></div>
+                    <div class="form-group"><label class="switch-field"><span class="switch-field-label">设为默认地址</span><span class="switch"><input type="checkbox" name="is_default" value="1"><span class="switch-track"></span></span></label></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="wp_close_modal('address-modal')">取消</button>
+                    <button type="submit" class="btn btn-primary">添加地址</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <!-- 售后 -->
@@ -586,24 +606,39 @@ ob_start();
         <?php else: ?>
             <div class="empty"><p>还没有售后工单。</p></div>
         <?php endif; ?>
-        <form method="post" action="" style="margin-top:18px;">
-            <?php echo csrf_field(); ?>
-            <input type="hidden" name="action" value="add_aftersale">
-            <div class="form-group">
-                <label>选择订单</label>
-                <select name="order_id" required>
-                    <option value="0">请选择订单</option>
-                    <?php foreach ($myOrders as $o): ?>
-                        <option value="<?php echo (int)$o['id']; ?>"><?php echo e($o['order_no'] . ' · ' . $o['product_title']); ?></option>
-                    <?php endforeach; ?>
-                </select>
+    </div>
+
+    <!-- 新建工单 -->
+    <div class="modal-overlay" id="aftersale-modal" style="display:none;">
+        <div class="modal" style="width:520px;">
+            <div class="modal-header">
+                <span class="card-title">新建工单</span>
+                <button type="button" class="modal-close" onclick="wp_close_modal('aftersale-modal')">×</button>
             </div>
-            <div class="form-group">
-                <label>问题描述</label>
-                <textarea name="content" rows="4" placeholder="请描述遇到的问题，例如：发货内容无法查看、需要更换绑定信息等" required></textarea>
-            </div>
-            <button type="submit" class="btn btn-primary">提交售后申请</button>
-        </form>
+            <form method="post" action="">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="action" value="add_aftersale">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>选择订单</label>
+                        <div class="wp-select"><select name="order_id" required>
+                            <option value="0">请选择订单</option>
+                            <?php foreach ($myOrders as $o): ?>
+                                <option value="<?php echo (int)$o['id']; ?>"><?php echo e($o['order_no'] . ' · ' . $o['product_title']); ?></option>
+                            <?php endforeach; ?>
+                        </select></div>
+                    </div>
+                    <div class="form-group">
+                        <label>问题描述</label>
+                        <textarea name="content" rows="4" placeholder="请描述遇到的问题，例如：发货内容无法查看、需要更换绑定信息等" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="wp_close_modal('aftersale-modal')">取消</button>
+                    <button type="submit" class="btn btn-primary">提交售后申请</button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 

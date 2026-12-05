@@ -28,6 +28,7 @@ function admin_icon(string $name): string
         'settings' => admin_gear_svg(),
         'plugin'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v4h1.5a2.5 2.5 0 0 1 0 5H2v4a2 2 0 0 0 2 2h4v-1.5a2.5 2.5 0 0 1 5 0V22h4a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"/></svg>',
         'people'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3 0-6 1.5-6 4.5V19h12v-1.5C15 14.5 12 13 9 13zm7-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c.5 0 1 .1 1.5.2 1 .3 1.8.8 2.5 1.4.3-.5.5-1.1.5-1.6 0-2.6-2.5-4-5.5-4 .6 0 1 .4 1 1s-.4 1-1 1c.3 0 .6.1.9.2.2.4.3.8.3 1.3.1.3.2.5.2.8.2-.1.4-.3.6-.3z"/></svg>',
+        'user'     => '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="8" r="4" fill="currentColor"/><path fill="currentColor" d="M4 20a8 8 0 0 1 16 0z"/></svg>',
         'database' => '<svg viewBox="0 0 24 24" width="18" height="18"><ellipse fill="currentColor" cx="12" cy="5" rx="8" ry="3"/><path fill="currentColor" d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5c0 1.7-3.6 3-8 3s-8-1.3-8-3zm0 9v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7c0 1.7-3.6 3-8 3s-8-1.3-8-3z"/></svg>',
         'logout'   => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M5 3h9v2H5v14h9v2H5V3zm12 5l-1.4 1.4L18.2 12H9v2h9.2l-2.6 2.6L17 18l5-5-5-5z"/></svg>',
         'store'    => '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 4h16l1.5 5a3 3 0 0 1-2.9 3.8c-.9 0-1.7-.4-2.3-1a3 3 0 0 1-4.3 0 3 3 0 0 1-4.3 0 3 3 0 0 1-2.3 1A3 3 0 0 1 2.5 9L4 4zm1 9.7V20h14v-6.3a4.9 4.9 0 0 1-3-.9 4.9 4.9 0 0 1-6 0 4.9 4.9 0 0 1-3 .9z"/></svg>',
@@ -44,6 +45,16 @@ function admin_icon(string $name): string
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?php echo e($pageTitle ?? '后台'); ?> - <?php echo e(setting('site_name', 'Wordpowered')); ?></title>
+<script>
+// 提前应用暗色与侧栏方位，避免刷新时闪烁
+(function () {
+    var root = document.documentElement;
+    try {
+        if (localStorage.getItem('wp_admin_dark') === '1') { root.classList.add('dark-mode'); }
+        if (localStorage.getItem('wp_sidebar_side') === 'right') { root.classList.add('sidebar-right'); }
+    } catch (e) {}
+})();
+</script>
 <link rel="stylesheet" href="<?php echo url('admin/assets/css/admin.css'); ?>?v=<?php echo (int)(@filemtime(WP_ADMIN . '/assets/css/admin.css') ?: time()); ?>">
 </head>
 <body>
@@ -56,7 +67,7 @@ function admin_icon(string $name): string
                     <?php $adminLogoSrc = preg_match('#^https?://#i', (string)setting('admin_logo')) ? (string)setting('admin_logo') : url((string)setting('admin_logo')); ?>
                     <img src="<?php echo e($adminLogoSrc); ?>" alt="Logo" class="brand-logo-admin">
                 <?php else: ?>
-                    <span class="brand-dot"></span>
+                    <img src="<?php echo url('admin/assets/img/logo.svg'); ?>" alt="Wordpowered" class="brand-dot">
                 <?php endif; ?>
                 <span class="brand-name">Wordpowered</span>
             </a>
@@ -107,21 +118,44 @@ function admin_icon(string $name): string
         </nav>
 
         <div class="sidebar-footer">
+            <?php
+            $navUser = \App\Core\Auth::user() ?: [];
+            $navAvatar = (string)($navUser['avatar'] ?? '');
+            ?>
             <div class="sidebar-user">
-                <span class="user-chip">
-                    <span class="avatar-circle"><?php echo e(mb_substr(\App\Core\Auth::user()['nickname'] ?? 'U', 0, 1)); ?></span>
-                    <span class="user-info">
-                        <span class="user-name"><?php echo e(\App\Core\Auth::user()['nickname'] ?? ''); ?></span>
-                        <span class="user-role"><?php echo e(\App\Core\Auth::user()['role'] ?? ''); ?></span>
+                <button type="button" class="user-chip" onclick="wp_toggle_user_menu(event)">
+                    <span class="avatar-circle<?php echo $navAvatar !== '' ? ' has-image' : ''; ?>">
+                        <?php if ($navAvatar !== ''): ?>
+                            <img src="<?php echo e(url($navAvatar)); ?>" alt="<?php echo e($navUser['nickname'] ?? ''); ?>">
+                        <?php else: ?>
+                            <?php echo e(mb_substr($navUser['nickname'] ?? 'U', 0, 1)); ?>
+                        <?php endif; ?>
                     </span>
-                </span>
+                    <span class="user-info">
+                        <span class="user-name"><?php echo e($navUser['nickname'] ?? ''); ?></span>
+                        <span class="user-role"><?php echo e($navUser['role'] ?? ''); ?></span>
+                    </span>
+                </button>
+                <button type="button" class="sidebar-dark" id="admin-dark-toggle" onclick="wp_toggle_admin_dark()" title="切换暗色模式">
+                    <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12.3 3a9 9 0 0 0 0 18c3.9 0 7.2-2.5 8.5-6a7.5 7.5 0 0 1-8.5-12z"/></svg>
+                    <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></g></svg>
+                </button>
                 <button type="button" class="sidebar-toggle sidebar-toggle-footer" onclick="wp_toggle_sidebar()" title="折叠/展开菜单栏">
                     <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/></svg>
                 </button>
                 <?php if (!empty($isAdmin)): ?>
-                    <a href="<?php echo url('admin/index.php?page=dashboard'); ?>" class="logout-btn" title="进入后台管理"><?php echo admin_icon('gear'); ?></a>
+                    <?php if (!empty($selfMode)): ?>
+                        <a href="<?php echo url('admin/index.php?page=dashboard'); ?>" class="logout-btn" title="进入管理中心"><?php echo admin_icon('gear'); ?></a>
+                    <?php else: ?>
+                        <a href="<?php echo url('admin/index.php?page=profile'); ?>" class="logout-btn" title="个人中心"><?php echo admin_icon('user'); ?></a>
+                    <?php endif; ?>
                 <?php endif; ?>
-                <a href="<?php echo url('admin/logout.php'); ?>" class="logout-btn" title="退出登录"><?php echo admin_icon('logout'); ?></a>
+                <button type="button" class="logout-btn btn-plain" onclick="wp_toggle_sidebar_side()" title="移动菜单栏（左/右切换）">
+                    <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 7h9V4l6 4.5L13 13v-3H4V7zm16 10h-9v-3l-6 4.5L11 23v-3h9v-3z"/></svg>
+                </button>
+            </div>
+            <div class="user-menu-pop" id="user-menu-pop" style="display:none;">
+                <a href="<?php echo url('admin/logout.php'); ?>" class="user-menu-item">退出登录</a>
             </div>
         </div>
     </aside>

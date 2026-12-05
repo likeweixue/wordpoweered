@@ -46,6 +46,15 @@ function wp_switch_profile_tab(tabEl) {
     panels.forEach(function (p) {
         p.style.display = (p.id === target) ? '' : 'none';
     });
+    wp_store_sync_topbar(target);
+}
+
+// 商店视图：按面板切换顶栏「新建地址 / 新建工单」按钮
+function wp_store_sync_topbar(panel) {
+    var addressBtn = document.getElementById('store-new-address-btn');
+    var ticketBtn = document.getElementById('store-new-ticket-btn');
+    if (addressBtn) { addressBtn.style.display = (panel === 'panel-addresses') ? '' : 'none'; }
+    if (ticketBtn) { ticketBtn.style.display = (panel === 'panel-aftersales') ? '' : 'none'; }
 }
 
 // 后台搜索：放大镜展开 / 收起
@@ -458,6 +467,33 @@ function wp_toggle_add_user() { wp_toggle_card('add-user-card'); }
 function wp_toggle_sidebar() {
     document.body.classList.toggle('sidebar-collapsed');
 }
+
+// 用户菜单（点击头像弹出，含退出登录）
+function wp_toggle_user_menu(event) {
+    if (event) event.stopPropagation();
+    var pop = document.getElementById('user-menu-pop');
+    if (!pop) return;
+    pop.style.display = pop.style.display === 'none' ? 'block' : 'none';
+}
+
+// 后台暗色模式（点击切换，记忆在 localStorage）
+function wp_toggle_admin_dark() {
+    var enabled = document.documentElement.classList.toggle('dark-mode');
+    try { localStorage.setItem('wp_admin_dark', enabled ? '1' : '0'); } catch (e) {}
+}
+
+// 菜单栏左右切换（照顾右手习惯）
+function wp_toggle_sidebar_side() {
+    var right = document.documentElement.classList.toggle('sidebar-right');
+    try { localStorage.setItem('wp_sidebar_side', right ? 'right' : 'left'); } catch (e) {}
+}
+
+document.addEventListener('click', function (e) {
+    var pop = document.getElementById('user-menu-pop');
+    if (pop && pop.style.display !== 'none' && !e.target.closest('.user-chip') && !e.target.closest('.user-menu-pop')) {
+        pop.style.display = 'none';
+    }
+});
 
 // 写作沉浸模式：完全隐藏左侧菜单，顶栏按钮始终可用
 function wp_toggle_editor_zen() {
@@ -2571,7 +2607,7 @@ var wp_dragged_id = null;
 var WP_MODULE_TYPE_LABELS = {
     topbar: '顶栏', cover: '封面图 / 轮播图', latest: '最新文章',
     category: '分类文章', waterfall: '瀑布流', comments: '显示评论',
-    tags: '标签滚动', footer: '底栏'
+    tags: '标签滚动', timeline: '时间线', footer: '底栏'
 };
 
 function wp_init_module_builder() {
@@ -2693,6 +2729,7 @@ function wp_module_default_settings(type) {
         case 'waterfall': return { count: 9 };
         case 'comments': return { count: 8, show_all: 0 };
         case 'tags': return {};
+        case 'timeline': return { title: '时间线', direction: 'vertical-down', items: [] };
         case 'footer': return { menu_id: '', bg: '', desc: '', copyright: '' };
         default: return {};
     }
@@ -2701,7 +2738,7 @@ function wp_module_default_settings(type) {
 function wp_open_module_picker() {
     var body = document.getElementById('module-picker-body');
     if (!body) { return; }
-    var types = ['topbar', 'cover', 'latest', 'category', 'waterfall', 'comments', 'tags', 'footer'];
+    var types = ['topbar', 'cover', 'latest', 'category', 'waterfall', 'comments', 'tags', 'timeline', 'footer'];
     body.innerHTML = types.map(function (t) {
         return '<button type="button" class="module-pick-item" onclick="wp_add_module(\'' + t + '\')">' + wp_esc_html(WP_MODULE_TYPE_LABELS[t] || t) + '</button>';
     }).join('');
@@ -2729,6 +2766,7 @@ function wp_open_module_settings(id) {
     body.innerHTML = wp_module_settings_html(mod);
     document.getElementById('module-settings-modal').style.display = 'flex';
     if (mod.type === 'cover') { wp_render_cover_image_list(); }
+    if (mod.type === 'timeline') { wp_render_timeline_rows(); }
 }
 function wp_close_module_settings() {
     var m = document.getElementById('module-settings-modal'); if (m) { m.style.display = 'none'; }
@@ -2825,6 +2863,16 @@ function wp_module_settings_html(mod) {
         case 'tags':
             h += '<p class="hint">自动展示全站标签，左右滚动；点击标签跳转到该标签下的文章列表。</p>';
             break;
+        case 'timeline':
+            h += txtField('模块标题（可选）', 'title', s.title, '例如：发展历程');
+            h += '<div class="form-group"><label>排列方向</label><select data-module-field data-key="direction">' +
+                '<option value="vertical-down"' + (s.direction === 'vertical-down' ? ' selected' : '') + '>从上往下（默认）</option>' +
+                '<option value="vertical-up"' + (s.direction === 'vertical-up' ? ' selected' : '') + '>从下往上</option>' +
+                '<option value="horizontal-left"' + (s.direction === 'horizontal-left' ? ' selected' : '') + '>从左到右</option>' +
+                '<option value="horizontal-right"' + (s.direction === 'horizontal-right' ? ' selected' : '') + '>从右到左</option></select></div>';
+            h += '<div class="form-group"><label>时间线条目</label><div id="tl-module-rows"></div>' +
+                '<button type="button" class="btn btn-sm btn-secondary" style="margin-top:8px;" onclick="wp_module_timeline_add()">+ 添加条目</button></div>';
+            break;
         case 'footer':
             h += menuSelect('menu_id', s.menu_id, '不显示菜单');
             h += colorField('背景色（留空跟随颜色设置）', 'bg', s.bg);
@@ -2833,6 +2881,50 @@ function wp_module_settings_html(mod) {
             break;
     }
     return h;
+}
+
+// ===== 时间线模块：条目编辑 =====
+function wp_timeline_item_set(index, key, value) {
+    if (wp_editing_index < 0) { return; }
+    var items = wp_modules[wp_editing_index].settings.items || [];
+    if (!items[index]) { return; }
+    items[index][key] = value;
+    wp_sync_modules_input();
+}
+function wp_render_timeline_rows() {
+    var list = document.getElementById('tl-module-rows');
+    if (!list || wp_editing_index < 0) { return; }
+    var mod = wp_modules[wp_editing_index];
+    if (!Array.isArray(mod.settings.items)) { mod.settings.items = []; }
+    list.innerHTML = '';
+    mod.settings.items.forEach(function (item, i) {
+        var row = document.createElement('div');
+        row.className = 'tl-row';
+        row.innerHTML = '<input type="text" class="tl-date" placeholder="时间，如 2026-01-01" value="' + wp_esc_html(item.date || '') + '">' +
+            '<input type="text" class="tl-title" placeholder="标题" value="' + wp_esc_html(item.title || '') + '">' +
+            '<textarea class="tl-content" rows="2" placeholder="描述内容（可选）">' + wp_esc_html(item.content || '') + '</textarea>' +
+            '<button type="button" class="btn btn-sm btn-secondary">删除</button>';
+        var dateEl = row.querySelector('.tl-date');
+        var titleEl = row.querySelector('.tl-title');
+        var contentEl = row.querySelector('.tl-content');
+        dateEl.addEventListener('input', function () { wp_timeline_item_set(i, 'date', dateEl.value); });
+        titleEl.addEventListener('input', function () { wp_timeline_item_set(i, 'title', titleEl.value); });
+        contentEl.addEventListener('input', function () { wp_timeline_item_set(i, 'content', contentEl.value); });
+        row.querySelector('button').addEventListener('click', function () {
+            mod.settings.items.splice(i, 1);
+            wp_render_timeline_rows();
+            wp_sync_modules_input();
+        });
+        list.appendChild(row);
+    });
+}
+function wp_module_timeline_add() {
+    if (wp_editing_index < 0) { return; }
+    var mod = wp_modules[wp_editing_index];
+    if (!Array.isArray(mod.settings.items)) { mod.settings.items = []; }
+    mod.settings.items.push({ date: '', title: '', content: '' });
+    wp_render_timeline_rows();
+    wp_sync_modules_input();
 }
 
 function wp_render_cover_image_list() {

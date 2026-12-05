@@ -60,8 +60,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
     input { width: 100%; padding: 10px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; }
     input:focus { outline: none; border-color: #f6821f; box-shadow: 0 0 0 2px rgba(246,130,31,.15); }
-    .btn { width: 100%; padding: 11px; background: #f6821f; color: #fff; border: none; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; }
-    .btn:hover { background: #e57616; }
+    .btn { width: 100%; padding: 11px; background: #1c1c1e; color: #fff; border: none; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .btn:hover { background: #3a3a3c; }
     .error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; font-size: 13px; }
     .back { text-align: center; margin-top: 16px; font-size: 13px; }
     .back a { color: #666; text-decoration: none; }

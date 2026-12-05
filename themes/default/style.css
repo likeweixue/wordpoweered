@@ -48,9 +48,7 @@ a:hover { color: var(--primary-hover); }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; color: var(--text); }
 .brand:hover { color: var(--text); }
 .brand-mark {
-    width: 34px; height: 34px; background: #1c1c1c;
-    color: #fff; border-radius: 8px; display: flex; align-items: center; justify-content: center;
-    font-weight: 700; font-size: 18px;
+    width: 34px; height: 34px; border-radius: 8px; display: block; object-fit: contain;
 }
 .brand-text { letter-spacing: -.3px; }
 .brand-logo { height: 34px; width: auto; max-width: 180px; display: block; object-fit: contain; }
