@@ -11,7 +11,7 @@
 
 风格类似 WordPress，采用 **PHP 8.0+ / MySQL 8.0+** 技术栈，零外部依赖（无 Composer），开箱即用。
 
-由 **WorkBuddy** 与 **likeweixue** 联合开发
+由 **WorkBuddy** **Trae**与 **likeweixue** 联合开发
 
 </div>
 
