@@ -99,6 +99,8 @@ a:hover { color: var(--primary-hover); }
     width: 560px; max-width: 100%; background: var(--surface);
     border-radius: 4px; overflow: hidden;
     box-shadow: 0 24px 64px rgba(0,0,0,.25);
+    max-height: calc(100dvh - 12vh - 40px);
+    display: flex; flex-direction: column;
 }
 .search-modal-header {
     display: flex; align-items: center; justify-content: space-between;
@@ -107,7 +109,7 @@ a:hover { color: var(--primary-hover); }
 .search-modal-title { font-size: 18px; font-weight: 700; }
 .search-modal-close { background: none; border: none; font-size: 26px; cursor: pointer; color: #999; line-height: 1; }
 .search-modal-close:hover { color: var(--text); }
-.search-modal-body { padding: 16px 22px 22px; }
+.search-modal-body { padding: 16px 22px 22px; overflow-y: auto; min-height: 0; }
 .search-modal-input-wrap {
     display: flex; align-items: center; gap: 8px;
     border: 1px solid var(--border); border-radius: 6px;

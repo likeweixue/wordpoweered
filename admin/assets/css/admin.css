@@ -331,6 +331,35 @@ table.data-table { width: 100%; border-collapse: collapse; }
 .data-table tbody tr:hover { background: #fafafa; }
 .data-table .actions { white-space: nowrap; }
 
+/* 文章列表：右侧信息列收紧并右对齐，把空间让给标题 */
+.posts-table { table-layout: fixed; }
+.data-table th.col-cat { width: 84px; }
+.data-table th.col-status { width: 76px; }
+.data-table th.col-views { width: 62px; }
+.data-table th.col-date { width: 132px; }
+.data-table th.col-actions { width: 82px; }
+.data-table th.col-cat,
+.data-table th.col-status,
+.data-table th.col-views,
+.data-table th.col-date,
+.data-table th.col-actions { padding-left: 6px; padding-right: 6px; }
+.data-table td.col-cat,
+.data-table td.col-status,
+.data-table td.col-views,
+.data-table td.col-date,
+.data-table td.col-actions { padding-left: 6px; padding-right: 6px; font-size: 13px; }
+.data-table td.col-cat,
+.data-table td.col-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.data-table td.col-date { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.data-table td.col-actions {
+    display: table-cell;
+    text-align: right;
+    padding-right: 10px;
+}
+.data-table td.col-actions .icon-btn { vertical-align: middle; }
+.data-table td.col-actions .dropdown { display: inline-block; vertical-align: middle; }
+.posts-table td:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* 徽章 */
 .badge {
     display: inline-block; padding: 2px 10px; border-radius: 2px;
@@ -614,14 +643,15 @@ input.editor-title-input::placeholder { color: #c0c0c0; }
     position: fixed; top: 0; left: 0; right: 0; bottom: 0;
     background: rgba(0,0,0,.4);
     display: flex; align-items: center; justify-content: center;
+    padding: 20px;
     z-index: 1000;
 }
 .modal {
     background: #fff;
     border-radius: 4px;
     width: 480px;
-    max-width: 92vw;
-    max-height: 88vh;
+    max-width: 100%;
+    max-height: 100%;
     display: flex;
     flex-direction: column;
     box-shadow: 0 20px 60px rgba(0,0,0,.2);
@@ -632,7 +662,10 @@ input.editor-title-input::placeholder { color: #c0c0c0; }
 }
 .modal-close { background: none; border: none; font-size: 24px; cursor: pointer; color: #999; line-height: 1; }
 .modal-close:hover { color: var(--cf-text); }
-.modal-body { padding: 22px; overflow-y: auto; flex: 1; }
+/* 表单型弹窗：让表单本身也参与纵向 flex，内容区才能滚动 */
+.modal > form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+/* min-height:0 让弹窗内容在低分辨率/放大缩放下正常滚动，页脚始终可见 */
+.modal-body { padding: 22px; overflow-y: auto; flex: 1; min-height: 0; }
 .modal-footer {
     display: flex; justify-content: flex-end; gap: 10px;
     padding: 16px 22px; border-top: 1px solid var(--cf-border);

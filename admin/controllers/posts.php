@@ -136,17 +136,17 @@ ob_start();
             <button type="submit" onclick="return wp_confirm('确定删除所选文章吗？')" class="btn btn-sm btn-danger">批量删除</button>
         </div>
         <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table posts-table">
                 <thead>
                     <tr>
                         <th style="width:36px;"><input type="checkbox" id="select-all"></th>
                         <th style="width:64px;">封面</th>
                         <th>标题</th>
-                        <th>分类</th>
-                        <th>状态</th>
-                        <th>浏览量</th>
-                        <th>发布时间</th>
-                        <th>操作</th>
+                        <th class="col-cat">分类</th>
+                        <th class="col-status">状态</th>
+                        <th class="col-views">浏览量</th>
+                        <th class="col-date">发布时间</th>
+                        <th class="col-actions">操作</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -172,11 +172,11 @@ ob_start();
                                 </a>
                             <?php endif; ?>
                         </td>
-                        <td><?php echo e($p['category_name'] ?? '—'); ?></td>
-                        <td><?php echo $p['status'] === 'published' ? '<span class="badge badge-green">已发布</span>' : '<span class="badge badge-gray">草稿</span>'; ?></td>
-                        <td><?php echo $p['views']; ?></td>
-                        <td><?php echo e($p['created_at']); ?></td>
-                        <td class="actions">
+                        <td class="col-cat"><?php echo e($p['category_name'] ?? '—'); ?></td>
+                        <td class="col-status"><?php echo $p['status'] === 'published' ? '<span class="badge badge-green">已发布</span>' : '<span class="badge badge-gray">草稿</span>'; ?></td>
+                        <td class="col-views"><?php echo $p['views']; ?></td>
+                        <td class="col-date"><?php echo e($p['created_at']); ?></td>
+                        <td class="actions col-actions">
                             <button type="submit" name="action" value="toggle_visibility" class="icon-btn eye-btn <?php echo $p['status'] === 'published' ? 'is-public' : ''; ?>" title="<?php echo $p['status'] === 'published' ? '公开（点击设为私密）' : '私密（点击设为公开）'; ?>">
                                 <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 4C6 4 1.5 8 1.5 12S6 20 12 20s10.5-4 10.5-8S18 4 12 4zm0 13a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
                                 <input type="hidden" name="id" value="<?php echo $p['id']; ?>">
