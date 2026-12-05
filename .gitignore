@@ -5,10 +5,15 @@ node_modules/
 # 配置文件（含数据库密码，不提交）
 /config/config.php
 
-# 数据库备份
-/backups/
+# 数据库备份（仅保留防列目录的空文件）
+/backups/*
+!/backups/.htaccess
+!/backups/index.html
 *.sql
 !install/schema.sql
+
+# 安装锁文件（安装后生成）
+/install/.lock
 
 # 上传文件（运行时生成）
 /public/uploads/*

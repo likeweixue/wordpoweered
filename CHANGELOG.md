@@ -5,6 +5,20 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.11.0] - 2026-12-05
+
+### 新增（Added）
+- 部署方式双模式：站点入口既可指向项目根（默认推荐，无需额外设置「入口目录」），也可指向 `public/` 获得更严格的白名单隔离
+- 安装向导新增锁文件机制：安装完成后写入 `install/.lock`，再次访问安装页直接返回 403
+
+### 安全（Security）
+- 根目录 `.htaccess` 升级为目录级拒绝：屏蔽 `config/`、`app/`、`backups/`、`storage/`、`.git/` 并关闭目录列表
+- `nginx.conf.example` 补齐黑名单：`backups/`、`storage/`、点文件（放行 `.well-known`）、`Dockerfile`、`docker-compose.yml`、`composer.*`、`*.md`、`*.sql`、`*.log`、`*.yml`
+- `backups/` 增加 `.htaccess` 与空白 `index.html`，防止备份被直读或列目录
+
+### 文档（Docs）
+- README 明确两种入口方式的取舍、推荐配置与安装锁定行为
+
 ## [1.10.7] - 2026-12-05
 
 ### 修复（Fixed）

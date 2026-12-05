@@ -17,6 +17,14 @@ define('WP_ROOT', dirname(__DIR__));
 define('WP_INSTALL', __DIR__);
 
 $configFile = WP_ROOT . '/config/config.php';
+$lockFile = WP_INSTALL . '/.lock';
+
+// 安装锁定：防止上线后被再次访问安装向导
+if (is_file($lockFile) && !isset($_GET['force'])) {
+    http_response_code(403);
+    die('安装程序已锁定。如需重新安装，请先删除 install/.lock 与 config/config.php。');
+}
+
 $cfg = is_file($configFile) ? require $configFile : [];
 $installed = !empty($cfg['db']['database']);
 
@@ -111,7 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 'install') {
             $configContent = "<?php\nreturn " . var_export([
                 'app' => [
                     'name' => $siteName,
-                    'version' => '1.10.7',
+                    'version' => '1.11.0',
                     'debug' => false,
                     'url' => $baseUrl,
                     'timezone' => 'Asia/Shanghai',
@@ -131,6 +139,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 'install') {
             ], true) . ";\n";
 
             file_put_contents($configFile, $configContent);
+
+            // 写入锁文件：安装向导后续访问直接返回 403
+            @file_put_contents($lockFile, 'installed at ' . date('Y-m-d H:i:s') . PHP_EOL);
 
             $success = true;
         } catch (Throwable $e) {

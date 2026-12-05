@@ -1,9 +1,13 @@
 # Wordpowered 根目录重写规则
-# DocumentRoot 指向项目根目录
+# 适用：站点入口（DocumentRoot / root）指向项目根目录，无需单独设置 public 入口。
+# 若入口设为 public/，本文件不生效，改用 public/.htaccess。
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /
+
+    # 禁止访问敏感目录（先于其他规则，直接 403）
+    RewriteRule ^(config|app|backups|storage|\.git|\.workbuddy)(/|$) - [F,L]
 
     # 根目录直接交给前台入口
     RewriteRule ^$ public/index.php [L]
@@ -16,7 +20,7 @@
     # 后台
     RewriteRule ^admin/(.*)$ admin/$1 [L]
 
-    # 安装
+    # 安装（安装完成后 install/.lock 会使向导返回 403）
     RewriteRule ^install/(.*)$ install/$1 [L]
 
     # 上传文件直接访问
@@ -29,9 +33,12 @@
     RewriteRule ^(.*)$ public/index.php [QSA,L]
 </IfModule>
 
-# 禁止访问敏感目录
+# 禁止访问敏感文件与源码/备份/说明类文件
 <IfModule mod_authz_core.c>
-    <FilesMatch "^(config\.php|.*\.sql|.*\.md)$">
+    <FilesMatch "(?i)^(config\.php|LICENSE|.*\.(sql|log|lock|md|ya?ml|example|bak|old|dist)|Dockerfile|docker-compose.*|composer\.(json|lock)|\.env.*|\.git.*)$">
         Require all denied
     </FilesMatch>
 </IfModule>
+
+# 关闭目录列表
+Options -Indexes

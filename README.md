@@ -70,16 +70,23 @@ docker compose up -d
 # 浏览器访问 http://localhost:8090/install/ 完成安装
 ```
 
-> 安装完成后请删除 `install/` 目录，并可按需修改 `docker-compose.yml` 中的端口与数据库密码。
+> 安装完成后会自动写入 `install/.lock`，安装向导随即返回 403，无需手动删除 `install/` 目录。
 
 ### 方式二：传统部署
 
+**两种入口方式，任选其一：**
+
+| 入口目录（Document Root） | 说明 |
+|---|---|
+| **项目根目录（推荐）** | 无需在面板额外设置「入口目录」，和 WordPress 一样上传即用。根目录 `index.php` 会自动处理安装跳转与前台路由。安全性由 `.htaccess` / Nginx 黑名单保障。 |
+| `public/` 目录 | 白名单方式，只有 `public/` 内的文件可被访问，隔离更彻底，但需要在面板把「网站入口」设为 `public`。 |
+
 1. 将项目上传到服务器，确保 `config/`、`public/uploads/`、`backups/` 目录可写。
-2. 将站点根目录（Document Root）指向**项目根目录**。
-   - **Apache**：已内置 `.htaccess`，需开启 `mod_rewrite` 与 `AllowOverride All`。
-   - **Nginx**：参考 `nginx.conf.example`。
+2. 将站点根目录指向**项目根目录**（或 `public/`）。
+   - **Apache**：已内置 `.htaccess`（含敏感目录 403 与目录列表关闭），需开启 `mod_rewrite` 与 `AllowOverride All`。
+   - **Nginx**：参考 `nginx.conf.example`，其中已包含 `config/`、`app/`、`backups/`、`storage/`、`.git`、`.env`、`Dockerfile`、`*.sql`、`*.md` 等敏感路径的 404 规则。
 3. 浏览器访问 `http://你的域名/install/`，按提示填写数据库信息、站点名称、管理员账号即可完成安装。
-4. 安装完成后**务必删除 `install/` 目录**。
+4. 安装完成后 `install/.lock` 自动生成，安装向导失效；如需重装，删除 `install/.lock` 与 `config/config.php` 即可。
 
 ---
 
@@ -120,6 +127,8 @@ Wordpowered/
 - **CSRF 防护**：所有表单携带令牌校验
 - **密码安全**：`password_hash` / `password_verify` 加密
 - **文件上传安全**：扩展名白名单、随机文件名、大小限制
+- **敏感路径防护**：内置 `.htaccess` 与 `nginx.conf.example` 黑名单，屏蔽 `config/`、`app/`、`backups/`、`storage/`、`.git`、`.env`、备份与说明文件
+- **安装向导锁定**：安装完成后写入 `install/.lock`，向导立即返回 403
 
 ---
 

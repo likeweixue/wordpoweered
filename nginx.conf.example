@@ -54,11 +54,24 @@ server {
         fastcgi_param HTTP_X_FORWARDED_PROTO $scheme if_not_empty;
     }
 
-    # 禁止访问敏感文件 / 目录
-    location ~ /\.(ht|git|svn) {
+    # 禁止访问敏感文件 / 目录（黑名单方式，务必保留完整）
+    # 1) 目录：配置、源码、备份、存储、版本库
+    location ~ ^/(config|app|backups|storage|plugins/[^/]+/src)/ {
         deny all;
+        return 404;
     }
-    location ~ ^/(config|app)/ {
+    # 2) 点文件/点目录（.git、.env、.htaccess 等）
+    location ~ /\.(?!well-known) {
         deny all;
+        return 404;
+    }
+    # 3) 源码与部署/备份/说明类文件
+    location ~* /(Dockerfile|docker-compose\.ya?ml|nginx\.conf\.example|composer\.(json|lock)|CHANGELOG\.md|README\.md|LICENSE)$ {
+        deny all;
+        return 404;
+    }
+    location ~* \.(md|sql|log|lock|bak|old|example|ya?ml|dist)$ {
+        deny all;
+        return 404;
     }
 }
